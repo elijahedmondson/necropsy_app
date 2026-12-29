@@ -1,0 +1,49 @@
+{% macro animal_picker(name='animal_id', animal=None, alive_only=False, label='Mouse', autofocus=False) %}
+<div class="field picker" data-picker {% if alive_only %}data-alive-only="1"{% endif %}>
+  <label for="picker_{{ name }}">{{ label }}</label>
+  <input type="hidden" name="{{ name }}" value="{{ animal.id if animal else '' }}" data-picker-value>
+  <input type="text" id="picker_{{ name }}" data-picker-input autocomplete="off"
+         placeholder="Type a mouse ID, tattoo or cage card"
+         {% if animal %}style="display:none"{% endif %}
+         {% if autofocus %}autofocus{% endif %}>
+  <div class="picker-chosen" data-picker-chosen {% if not animal %}style="display:none"{% endif %}>
+    {% if animal %}
+    <span><strong>Mouse {{ animal.label }}</strong> &middot; {{ animal.sex }}
+      {% if animal.group %} &middot; {{ animal.group.code }}{% endif %}</span>
+    <button type="button" class="btn small" data-picker-clear>Change</button>
+    {% endif %}
+  </div>
+  <div class="picker-results" data-picker-results></div>
+</div>
+{% endmacro %}
+
+{% macro pager_bar(pager, base, params) %}
+{% if pager.pages > 1 %}
+{%- set parts = [] -%}
+{%- for k, v in params.items() -%}
+  {%- if v and k != 'page' -%}{%- set _ = parts.append(k ~ '=' ~ v) -%}{%- endif -%}
+{%- endfor -%}
+{%- set qs = (parts | join('&')) -%}
+<div class="panel-foot pager">
+  <div>Page {{ pager.page }} of {{ pager.pages }} &middot; {{ pager.total | fmt_number }} records</div>
+  <div class="links">
+    {% if pager.has_prev %}
+    <a class="btn small" href="{{ base }}?{{ qs }}{{ '&' if qs }}page={{ pager.page - 1 }}">Previous</a>
+    {% endif %}
+    {% if pager.has_next %}
+    <a class="btn small" href="{{ base }}?{{ qs }}{{ '&' if qs }}page={{ pager.page + 1 }}">Next</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro status_badge(status) %}
+{%- if status in ('alive', 'complete', 'reviewed', 'collected') -%}
+<span class="badge ok">{{ status }}</span>
+{%- elif status in ('excluded', 'missing') -%}
+<span class="badge plain">{{ status }}</span>
+{%- else -%}
+<span class="badge warn">{{ status }}</span>
+{%- endif -%}
+{% endmacro %}

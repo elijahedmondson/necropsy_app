@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "macros.html" import animal_picker %}
+{% block title %}Echo exam{% endblock %}
+{% block content %}
+
+<div class="breadcrumb">
+  <a href="/echo">Echocardiography</a> &rsaquo;
+  {% if animal %}<a href="/echo/animal/{{ animal.id }}">mouse {{ animal.label }}</a> &rsaquo; {% endif %}
+  {{ 'edit exam' if exam else 'new exam' }}
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>{{ 'Edit exam' if exam else 'New echocardiography exam' }}</h1>
+    {% if animal %}<div class="sub">Mouse {{ animal.label }} &middot; {{ animal.sex }}
+      &middot; {{ animal.group.display if animal.group else 'no group' }}</div>{% endif %}
+  </div>
+</div>
+
+<form method="post" action="/echo/exam/save">
+<input type="hidden" name="exam_id" value="{{ exam.id if exam else '' }}">
+
+<div class="panel">
+  <div class="panel-head"><h2>Exam</h2></div>
+  <div class="panel-body">
+    {{ animal_picker('animal_id', animal, alive_only=False, label='Mouse', autofocus=(animal is none)) }}
+    <div class="grid c4">
+      <div class="field">
+        <label for="timepoint">Timepoint</label>
+        <select id="timepoint" name="timepoint" required>
+          <option value="">choose</option>
+          {% for tp in timepoints %}
+          <option value="{{ tp }}"
+                  {{ 'selected' if (exam and exam.timepoint == tp) or (not exam and preset_timepoint == tp) }}
+                  {{ 'disabled' if tp in existing_timepoints }}>
+            {{ tp }}{{ ' - already recorded' if tp in existing_timepoints }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="exam_date">Date</label>
+        <input type="date" id="exam_date" name="exam_date"
+               value="{{ exam.exam_date if exam and exam.exam_date else today() }}">
+      </div>
+      <div class="field">
+        <label for="operator">Operator</label>
+        <input type="text" id="operator" name="operator"
+               value="{{ exam.operator if exam else user.display_name }}">
+      </div>
+      <div class="field">
+        <label for="quality">Image quality</label>
+        <select id="quality" name="quality">
+          <option value="">not scored</option>
+          {% for q in ['good', 'fair', 'poor'] %}
+          <option value="{{ q }}" {{ 'selected' if exam and exam.quality == q }}>{{ q }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for group_name, fields in field_groups %}
+<div class="panel">
+  <div class="panel-head"><h2>{{ group_name }}</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      {% for field, label, unit in fields %}
+      <div class="field">
+        <label for="{{ field }}">{{ label }}{% if unit %} <span class="muted">({{ unit }})</span>{% endif %}</label>
+        <input type="number" step="any" id="{{ field }}" name="{{ field }}"
+               value="{{ exam[field] if exam and exam[field] is not none else '' }}">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="panel">
+  <div class="panel-head"><h2>Notes</h2></div>
+  <div class="panel-body">
+    <div class="field">
+      <textarea name="notes" rows="3">{{ exam.notes if exam else '' }}</textarea>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <div class="btn-row">
+      <button class="btn primary" type="submit">Save exam</button>
+      <a class="btn" href="{{ '/echo/animal/' ~ animal.id if animal else '/echo' }}">Cancel</a>
+    </div>
+  </div>
+</div>
+</form>
+
+{% if exam %}
+<div class="panel">
+  <div class="panel-head"><h2>Calculated indices</h2>
+    <span class="small muted">Recomputed on every save</span></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Index</th><th class="num">Value</th><th>Unit</th></tr></thead>
+      <tbody>
+        {% for field, label, unit, highlighted in calculated_fields %}
+        <tr>
+          <td>{% if highlighted %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</td>
+          <td class="num">{{ exam[field] | fmt_number(2) }}</td>
+          <td class="small muted">{{ unit }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-foot small muted">
+    Indices in bold are the ones the scope of work prioritises as most likely to change
+    after irradiation.
+  </div>
+</div>
+{% endif %}
+{% endblock %}

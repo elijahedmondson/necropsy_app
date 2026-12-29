@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import animal_picker %}
+{% block title %}Record death{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/monitoring">Monitoring</a> &rsaquo; death</div>
+<div class="page-head"><div><h1>Record a death</h1>
+  <div class="sub">This takes the animal off study and can open its necropsy record.</div></div></div>
+
+<form method="post" action="/monitoring/death">
+<div class="panel">
+  <div class="panel-body">
+    {{ animal_picker('animal_id', animal, alive_only=True, label='Mouse', autofocus=(animal is none)) }}
+
+    <div class="grid c2">
+      <div class="field">
+        <label for="death_date">Date of death</label>
+        <input type="date" id="death_date" name="death_date" value="{{ today() }}" required>
+      </div>
+      <div class="field">
+        <label for="death_type">Manner of death</label>
+        <select id="death_type" name="death_type" required>
+          {% for t in death_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="death_notes">Notes</label>
+      <textarea id="death_notes" name="death_notes" rows="2"
+                placeholder="Found dead in cage, moderate autolysis..."></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Necropsy</h2></div>
+  <div class="panel-body">
+    <div class="check">
+      <input type="checkbox" id="start_necropsy" name="start_necropsy" value="1" checked>
+      <label for="start_necropsy">Open a necropsy record now
+        <span class="hint">Creates the organ checklist and the protocol sample list for this animal, and takes you straight to the bench form.</span>
+      </label>
+    </div>
+    <div class="grid c3">
+      <div class="field">
+        <label for="necropsy_date">Necropsy date</label>
+        <input type="date" id="necropsy_date" name="necropsy_date" value="{{ today() }}">
+      </div>
+      <div class="field">
+        <label for="prosector">Prosector</label>
+        <input type="text" id="prosector" name="prosector" value="{{ user.display_name }}">
+      </div>
+      <div class="field">
+        <label for="euthanasia_method">Euthanasia method</label>
+        <select id="euthanasia_method" name="euthanasia_method">
+          <option value="">(not recorded)</option>
+          {% for m in euthanasia_methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <div class="btn-row">
+      <button class="btn primary" type="submit">Record death</button>
+      <a class="btn" href="/monitoring">Cancel</a>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}

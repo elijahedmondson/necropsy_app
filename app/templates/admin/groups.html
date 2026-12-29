@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Groups and cohorts{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/admin">Administration</a> &rsaquo; groups and cohorts</div>
+<div class="page-head"><div><h1>Study structure</h1></div></div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Radiation groups</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Code</th><th>Label</th><th>Type</th><th class="num">Dose (cGy)</th>
+            <th>Dose rate</th><th>Facility</th><th class="num">Enrolled</th>
+            <th class="num">Target</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for g in groups %}
+        <tr>
+          <td><strong>{{ g.code }}</strong>{% if g.is_control %} <span class="badge plain">control</span>{% endif %}</td>
+          <td class="small">{{ g.label }}</td>
+          <td class="small">{{ g.radiation_type }}</td>
+          <td class="num">{{ g.dose_cgy | fmt_number(0) }}</td>
+          <td class="small">{{ g.dose_rate }}</td>
+          <td class="small muted">{{ g.facility }}</td>
+          <td class="num">{{ counts.get(g.id, 0) }}</td>
+          <td class="num">{{ g.target_n or '' }}</td>
+          <td class="right">
+            <details>
+              <summary class="btn small" style="list-style:none;">Edit</summary>
+              <form method="post" action="/admin/groups/save" style="text-align:left; padding:10px 0;">
+                <input type="hidden" name="group_id" value="{{ g.id }}">
+                <div class="grid c2" style="min-width:420px;">
+                  <div class="field"><label>Code</label>
+                    <input type="text" name="code" value="{{ g.code }}" required></div>
+                  <div class="field"><label>Label</label>
+                    <input type="text" name="label" value="{{ g.label }}"></div>
+                  <div class="field"><label>Radiation type</label>
+                    <input type="text" name="radiation_type" value="{{ g.radiation_type }}"></div>
+                  <div class="field"><label>Dose (cGy)</label>
+                    <input type="number" step="any" name="dose_cgy" value="{{ g.dose_cgy if g.dose_cgy is not none else '' }}"></div>
+                  <div class="field"><label>Dose rate</label>
+                    <select name="dose_rate">
+                      {% for r in ['acute', 'fractionated', 'low dose rate', 'none'] %}
+                      <option value="{{ r }}" {{ 'selected' if g.dose_rate == r }}>{{ r }}</option>
+                      {% endfor %}
+                    </select></div>
+                  <div class="field"><label>Facility</label>
+                    <input type="text" name="facility" value="{{ g.facility }}"></div>
+                  <div class="field"><label>Restraint protocol</label>
+                    <input type="text" name="restraint_protocol" value="{{ g.restraint_protocol }}"></div>
+                  <div class="field"><label>Target n</label>
+                    <input type="number" name="target_n" value="{{ g.target_n or '' }}"></div>
+                  <div class="field"><label>Sort order</label>
+                    <input type="number" name="sort_order" value="{{ g.sort_order }}"></div>
+                </div>
+                <div class="check">
+                  <input type="checkbox" id="ctrl_{{ g.id }}" name="is_control" value="1" {{ 'checked' if g.is_control }}>
+                  <label for="ctrl_{{ g.id }}">Control group</label>
+                </div>
+                <button class="btn primary small" type="submit">Save</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Add a group</h3>
+    <form method="post" action="/admin/groups/save" class="filters">
+      <div class="field"><label>Code</label><input type="text" name="code" required placeholder="LDR-n-45"></div>
+      <div class="field grow"><label>Label</label><input type="text" name="label"></div>
+      <div class="field"><label>Type</label><input type="text" name="radiation_type" placeholder="neutron"></div>
+      <div class="field"><label>Dose (cGy)</label><input type="number" step="any" name="dose_cgy"></div>
+      <div class="field"><label>Dose rate</label>
+        <select name="dose_rate">
+          {% for r in ['acute', 'fractionated', 'low dose rate', 'none'] %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+        </select></div>
+      <div class="field"><label>Facility</label><input type="text" name="facility" placeholder="CSU"></div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Add</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Cohorts</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Name</th><th>Facility</th><th>Description</th><th class="num">Animals</th></tr></thead>
+      <tbody>
+        {% for c in cohorts %}
+        <tr>
+          <td><strong>{{ c.name }}</strong></td>
+          <td class="small">{{ c.facility }}</td>
+          <td class="small muted">{{ c.description }}</td>
+          <td class="num">{{ cohort_counts.get(c.id, 0) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Add a cohort</h3>
+    <form method="post" action="/admin/cohorts/save" class="filters">
+      <div class="field grow"><label>Name</label>
+        <input type="text" name="name" required placeholder="CSU low dose rate 2027"></div>
+      <div class="field grow"><label>Facility</label>
+        <input type="text" name="facility" placeholder="Colorado State University"></div>
+      <div class="field grow"><label>Description</label><input type="text" name="description"></div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Add</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

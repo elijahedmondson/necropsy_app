@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Subsets{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/admin">Administration</a> &rsaquo; subsets</div>
+<div class="page-head"><div><h1>Study subsets</h1></div></div>
+
+<div class="note">
+  <strong>Biobank satellite.</strong> Attachment B asks for the full frozen tissue set and
+  both hindlimbs from ten mice in each exposure group that survive to 800 days of age.
+  Flagging an animal here adds those samples to its necropsy checklist when that necropsy
+  is started. Because the survivors are not known in advance, automatic assignment picks
+  the oldest living animals in each group and sex; revise the selection as the study runs.
+  <br><br>
+  <strong>Echocardiography.</strong> The cardiovascular option follows at least 30 mice of
+  each sex in each group. Flagging an animal here enables its serial exams and adds the
+  ventricular sections and frozen left ventricle to its necropsy checklist.
+</div>
+
+<div class="grid c2">
+  <div class="panel">
+    <div class="panel-head"><h2>Biobank satellite</h2></div>
+    <div class="panel-body">
+      <form method="post" action="/admin/subsets/assign" class="mb0">
+        <input type="hidden" name="which" value="satellite">
+        <input type="hidden" name="mode" value="manual">
+        <div class="field">
+          <label for="sat_ids">Mouse IDs</label>
+          <textarea id="sat_ids" name="mouse_ids" rows="2" placeholder="12 48 1193 1204"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" type="submit" name="action" value="add">Add listed</button>
+          <button class="btn" type="submit" name="action" value="remove">Remove listed</button>
+        </div>
+      </form>
+
+      <hr style="border:none; border-top:1px solid var(--line); margin:16px 0;">
+
+      <form method="post" action="/admin/subsets/assign">
+        <input type="hidden" name="which" value="satellite">
+        <input type="hidden" name="mode" value="auto">
+        <div class="field">
+          <label for="sat_target">Top up each group and sex to</label>
+          <input type="number" id="sat_target" name="target" value="{{ satellite_target }}" min="1" style="width:100px;">
+        </div>
+        <button class="btn" type="submit">Assign automatically</button>
+      </form>
+
+      <form method="post" action="/admin/subsets/assign" class="mt"
+            data-confirm="Clear every animal from the biobank satellite subset?">
+        <input type="hidden" name="which" value="satellite">
+        <input type="hidden" name="mode" value="clear">
+        <button class="btn danger small" type="submit">Clear the subset</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Echocardiography</h2></div>
+    <div class="panel-body">
+      <form method="post" action="/admin/subsets/assign" class="mb0">
+        <input type="hidden" name="which" value="echo">
+        <input type="hidden" name="mode" value="manual">
+        <div class="field">
+          <label for="echo_ids">Mouse IDs</label>
+          <textarea id="echo_ids" name="mouse_ids" rows="2"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" type="submit" name="action" value="add">Add listed</button>
+          <button class="btn" type="submit" name="action" value="remove">Remove listed</button>
+        </div>
+      </form>
+
+      <hr style="border:none; border-top:1px solid var(--line); margin:16px 0;">
+
+      <form method="post" action="/admin/subsets/assign">
+        <input type="hidden" name="which" value="echo">
+        <input type="hidden" name="mode" value="auto">
+        <div class="field">
+          <label for="echo_target">Top up each group and sex to</label>
+          <input type="number" id="echo_target" name="target" value="{{ echo_target }}" min="1" style="width:100px;">
+        </div>
+        <button class="btn" type="submit">Assign automatically</button>
+      </form>
+
+      <form method="post" action="/admin/subsets/assign" class="mt"
+            data-confirm="Clear every animal from the echocardiography subset?">
+        <input type="hidden" name="which" value="echo">
+        <input type="hidden" name="mode" value="clear">
+        <button class="btn danger small" type="submit">Clear the subset</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Current assignment</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Group</th><th>Sex</th><th class="num">Alive</th>
+            <th class="num">Satellite</th><th class="num">Echo</th></tr>
+      </thead>
+      <tbody>
+        {% for row in table %}
+        <tr>
+          <td><strong>{{ row.group.code }}</strong></td>
+          <td>{{ row.sex }}</td>
+          <td class="num">{{ row.alive }}</td>
+          <td class="num">
+            {{ row.satellite }}
+            {% if row.satellite < satellite_target %}
+            <span class="badge warn">{{ satellite_target - row.satellite }} short</span>
+            {% elif row.satellite > satellite_target %}
+            <span class="badge plain">+{{ row.satellite - satellite_target }}</span>
+            {% endif %}
+          </td>
+          <td class="num">
+            {{ row.echo }}
+            {% if row.echo < echo_target %}
+            <span class="badge warn">{{ echo_target - row.echo }} short</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-foot">
+    <div class="btn-row">
+      <a class="btn small" href="/animals?satellite=1">List satellite animals</a>
+      <a class="btn small" href="/echo">Echocardiography coverage</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

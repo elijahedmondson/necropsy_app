@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: Mouse Necropsy and Pathology
+message: If you use this software, please cite it as below.
+type: software
+authors:
+  - family-names: Edmondson
+    given-names: Elijah
+    affiliation: Horizon Pathology LLC
+abstract: >-
+  A web application for tracking mice through a lifetime radiation
+  carcinogenesis study: animal registry, clinical monitoring, structured
+  necropsy against a standard operating procedure, biospecimen tracking,
+  histopathology with INHAND-based diagnosis coding, serial echocardiography,
+  and exports for survival analysis, tumour spectrum and biobank reporting.
+  Built for a NASA Human Research Program study of galactic cosmic ray
+  simulation in outbred HS/Npt mice.
+keywords:
+  - radiation carcinogenesis
+  - toxicologic pathology
+  - necropsy
+  - biospecimen tracking
+  - survival analysis
+  - laboratory animal science
+  - space radiation
+license: MIT
+repository-code: "https://github.com/edmondsonef/mouse-necropsy-pathology"

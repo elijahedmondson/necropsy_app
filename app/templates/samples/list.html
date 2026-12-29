@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "macros.html" import pager_bar %}
+{% block title %}Samples{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Sample inventory</h1>
+    <div class="sub">{{ pager.total | fmt_number }} matching of {{ summary.total | fmt_number }} total</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/samples/export.csv?{{ request.url.query }}">Export CSV</a>
+    <a class="btn" href="/reports/btsc_manifest.csv">BTSC manifest</a>
+    {% if user.can_edit() %}<a class="btn primary" href="/samples/locate">Assign locations</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">Collected</div>
+    <div class="value">{{ summary.collected | fmt_number }}</div>
+  </div>
+  <div class="stat {{ 'alert' if summary.unlocated }}">
+    <div class="label">Awaiting a location</div>
+    <div class="value">{{ summary.unlocated | fmt_number }}</div>
+    <div class="meta">frozen and wet samples</div>
+  </div>
+  <div class="stat">
+    <div class="label">Shipped</div>
+    <div class="value">{{ summary.shipped | fmt_number }}</div>
+  </div>
+  <div class="stat">
+    <div class="label">Total records</div>
+    <div class="value">{{ summary.total | fmt_number }}</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/samples" class="filters">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}"
+               placeholder="Mouse ID, tissue, box, label">
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type" name="type">
+          <option value="">Any</option>
+          {% for t in sample_types %}
+          <option value="{{ t }}" {{ 'selected' if params.get('type') == t }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="set">Protocol set</label>
+        <select id="set" name="set">
+          <option value="">Any</option>
+          {% for s in protocol_sets %}
+          <option value="{{ s }}" {{ 'selected' if params.get('set') == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="destination">Destination</label>
+        <select id="destination" name="destination">
+          <option value="">Any</option>
+          {% for d in destinations %}
+          <option value="{{ d }}" {{ 'selected' if params.get('destination') == d }}>{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="group">Group</label>
+        <select id="group" name="group">
+          <option value="">Any</option>
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if params.get('group') == g.id|string }}>{{ g.code }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="collected">Collected</label>
+        <select id="collected" name="collected">
+          <option value="">Any</option>
+          <option value="1" {{ 'selected' if params.get('collected') == '1' }}>Yes</option>
+          <option value="0" {{ 'selected' if params.get('collected') == '0' }}>No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="located">Located</label>
+        <select id="located" name="located">
+          <option value="">Any</option>
+          <option value="1" {{ 'selected' if params.get('located') == '1' }}>Yes</option>
+          <option value="0" {{ 'selected' if params.get('located') == '0' }}>No</option>
+        </select>
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Filter</button></div>
+      <div class="field"><label>&nbsp;</label><a class="btn" href="/samples">Clear</a></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table id="sample-table">
+      <thead>
+        <tr>
+          {% if user.can_edit() %}<th style="width:34px;"><input type="checkbox" data-check-all="#sample-table tbody"></th>{% endif %}
+          <th>Mouse</th><th>Tissue</th><th>Type</th><th>Preservation</th>
+          <th>Set</th><th>Destination</th><th>Collected</th><th>Location</th><th>Shipped</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in samples %}
+        <tr>
+          {% if user.can_edit() %}
+          <td><input type="checkbox" name="sample_ids" value="{{ s.id }}" form="ship-form"></td>
+          {% endif %}
+          <td><a href="/animals/{{ s.animal_id }}">{{ s.animal.label if s.animal else '' }}</a>
+            <span class="small muted">{{ s.animal.sex[0] if s.animal else '' }}</span></td>
+          <td>{{ s.tissue }}</td>
+          <td class="small">{{ s.sample_type }}</td>
+          <td class="small muted">{{ s.preservation }}</td>
+          <td class="small muted">{{ s.protocol_set }}</td>
+          <td class="small">{{ s.destination }}</td>
+          <td>
+            {% if s.collected %}<span class="badge ok">{{ s.collected_on | fmt_date('%d %b %y') }}</span>
+            {% elif s.required %}<span class="badge warn">pending</span>
+            {% else %}<span class="badge plain">optional</span>{% endif %}
+          </td>
+          <td class="mono small">{{ s.location_display or (s.cassette_number if s.sample_type == 'FFPE cassette' else '') }}</td>
+          <td class="small muted nowrap">{{ s.shipped_on | fmt_date('%d %b %y') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="table-empty">No samples match those filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager_bar(pager, '/samples', params) }}
+</div>
+
+{% if user.can_edit() and samples %}
+<div class="panel">
+  <div class="panel-head"><h3>Mark the selected samples as shipped</h3></div>
+  <div class="panel-body">
+    <form method="post" action="/samples/ship" id="ship-form" class="filters">
+      <div class="field grow">
+        <label for="shipped_to">Destination</label>
+        <input type="text" id="shipped_to" name="shipped_to" required
+               placeholder="NASA HRP Biospecimen and Tissue Sharing Collection">
+      </div>
+      <div class="field"><label>&nbsp;</label>
+        <button class="btn primary" type="submit">Mark shipped</button></div>
+    </form>
+    <p class="small muted mt">Tick the samples in the table above, then give a destination.</p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

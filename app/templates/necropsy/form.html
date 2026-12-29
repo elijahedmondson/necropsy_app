@@ -1,0 +1,633 @@
+{% extends "base.html" %}
+{% block title %}Necropsy {{ animal.label }}{% endblock %}
+{% block content %}
+
+<a id="top"></a>
+<div class="breadcrumb">
+  <a href="/necropsy">Necropsy</a> &rsaquo;
+  <a href="/animals/{{ animal.id }}">mouse {{ animal.label }}</a>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>Necropsy &mdash; mouse {{ animal.label }}
+      <span class="badge {{ 'ok' if necropsy.status in ('complete','reviewed') else 'warn' }}">{{ necropsy.status }}</span>
+    </h1>
+    <div class="sub">
+      {{ animal.sex }} &middot; {{ animal.group.display if animal.group else 'no group' }}
+      &middot; died {{ animal.death_date | fmt_date or 'date not recorded' }}
+      {% if animal.age_at_death_days %} at {{ animal.age_at_death_days }} days{% endif %}
+      {% if animal.biobank_satellite %} &middot; <span class="badge info">Attachment B satellite</span>{% endif %}
+      {% if animal.echo_subset %} &middot; <span class="badge info">echo subset</span>{% endif %}
+    </div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/necropsy/{{ animal.id }}/worksheet" target="_blank">Print worksheet</a>
+    <a class="btn" href="/histopath/{{ animal.id }}">Histopathology</a>
+    <a class="btn" href="/animals/{{ animal.id }}">Animal record</a>
+  </div>
+</div>
+
+<div class="anchor-nav">
+  <a href="#session">Session</a>
+  <a href="#external">External &amp; SOP steps</a>
+  <a href="#organs">Organ checklist</a>
+  <a href="#findings">Gross findings ({{ findings | length }})</a>
+  <a href="#samples">Samples</a>
+  {% if animal.echo_subset %}<a href="#heart">Heart</a>{% endif %}
+  <a href="#photos">Photos ({{ photos | length }})</a>
+  <a href="#summary">Summary</a>
+</div>
+
+{% set collected = necropsy.samples | selectattr('collected') | list | length %}
+{% set required_total = necropsy.samples | selectattr('required') | list | length %}
+{% set required_done = necropsy.samples | selectattr('required') | selectattr('collected') | list | length %}
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">Samples collected</div>
+    <div class="value">{{ collected }}</div>
+    <div class="meta">{{ required_done }} of {{ required_total }} required</div>
+  </div>
+  <div class="stat">
+    <div class="label">Cassettes</div>
+    <div class="value">{{ necropsy.cassette_count }}</div>
+    <div class="meta">budget averages 3 per mouse</div>
+  </div>
+  <div class="stat">
+    <div class="label">Gross findings</div>
+    <div class="value">{{ findings | length }}</div>
+    <div class="meta">{{ findings | selectattr('suspect_neoplasm') | list | length }} suspect neoplasms</div>
+  </div>
+  <div class="stat">
+    <div class="label">Organs abnormal</div>
+    {% set flagged = [] %}
+    {% for system, exams in organ_groups.items() %}{% for e in exams %}{% if e.result == 'abnormal' %}{% set _ = flagged.append(1) %}{% endif %}{% endfor %}{% endfor %}
+    <div class="value">{{ flagged | length }}</div>
+    <div class="meta">of {{ organs | length }} on the checklist</div>
+  </div>
+</div>
+
+<!-- ============ MAIN FORM ============ -->
+<form method="post" action="/necropsy/{{ necropsy.id }}/save">
+
+<a id="session"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Session</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      <div class="field">
+        <label for="necropsy_date">Necropsy date</label>
+        <input type="date" id="necropsy_date" name="necropsy_date"
+               value="{{ necropsy.necropsy_date if necropsy.necropsy_date else '' }}">
+      </div>
+      <div class="field">
+        <label for="prosector">Prosector</label>
+        <input type="text" id="prosector" name="prosector" value="{{ necropsy.prosector }}">
+      </div>
+      <div class="field">
+        <label for="euthanasia_method">Euthanasia method</label>
+        <select id="euthanasia_method" name="euthanasia_method">
+          <option value="">(not recorded)</option>
+          {% for m in euthanasia_methods %}
+          <option value="{{ m }}" {{ 'selected' if necropsy.euthanasia_method == m }}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="time_found_or_euthanized">Time found / euthanized</label>
+        <input type="time" id="time_found_or_euthanized" name="time_found_or_euthanized"
+               value="{{ necropsy.time_found_or_euthanized }}">
+      </div>
+      <div class="field">
+        <label for="time_necropsy_start">Time necropsy started</label>
+        <input type="time" id="time_necropsy_start" name="time_necropsy_start"
+               value="{{ necropsy.time_necropsy_start }}">
+      </div>
+      <div class="field">
+        <label for="body_weight_g">Body weight (g)</label>
+        <input type="number" step="0.1" min="0" id="body_weight_g" name="body_weight_g"
+               value="{{ necropsy.body_weight_g if necropsy.body_weight_g is not none else '' }}">
+      </div>
+      <div class="field">
+        <label for="body_condition_score">Body condition (1&ndash;5)</label>
+        <select id="body_condition_score" name="body_condition_score">
+          <option value="">not scored</option>
+          {% for value, text in body_condition_scores %}
+          <option value="{{ value }}" {{ 'selected' if necropsy.body_condition_score == value }}>{{ text }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="autolysis">Autolysis</label>
+        <select id="autolysis" name="autolysis">
+          {% for grade in autolysis_grades %}
+          <option value="{{ grade }}" {{ 'selected' if necropsy.autolysis == grade }}>{{ grade }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<a id="external"></a>
+<div class="panel">
+  <div class="panel-head"><h2>External examination and protocol steps</h2></div>
+  <div class="panel-body">
+    <div class="check">
+      <input type="checkbox" id="external_exam_normal" name="external_exam_normal" value="1"
+             {{ 'checked' if necropsy.external_exam_normal }}>
+      <label for="external_exam_normal">External examination unremarkable
+        <span class="hint">Check eyes, ears, mouth, feet, genitalia, and coat dorsally and ventrally.</span>
+      </label>
+    </div>
+    <div class="field">
+      <label for="external_findings">External findings</label>
+      <textarea id="external_findings" name="external_findings" rows="2">{{ necropsy.external_findings }}</textarea>
+    </div>
+
+    <fieldset>
+      <legend>SOP steps</legend>
+      <div class="grid c2">
+        <div>
+          <div class="check">
+            <input type="checkbox" id="tail_snip_taken" name="tail_snip_taken" value="1"
+                   {{ 'checked' if necropsy.tail_snip_taken }}>
+            <label for="tail_snip_taken">Tail snip taken
+              <span class="hint">Clean instruments between mice. Label with mouse number.</span></label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="suspect_lymphoma_leukemia" name="suspect_lymphoma_leukemia" value="1"
+                   {{ 'checked' if necropsy.suspect_lymphoma_leukemia }}>
+            <label for="suspect_lymphoma_leukemia">Lymphoma or leukemia suspected
+              <span class="hint">Large spleen, liver, lymph node or thymus, or a pale sternum.</span></label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="blood_smear_made" name="blood_smear_made" value="1"
+                   {{ 'checked' if necropsy.blood_smear_made }}>
+            <label for="blood_smear_made">Blood smear made
+              <span class="hint">Euthanized animals only, cardiac blood, needle no smaller than 27 G.</span></label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="lungs_infused" name="lungs_infused" value="1"
+                   {{ 'checked' if necropsy.lungs_infused }}>
+            <label for="lungs_infused">Lungs infused with formalin
+              <span class="hint">1.5&ndash;2 mL through the trachea before fixing the pluck.</span></label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="gi_infused" name="gi_infused" value="1"
+                   {{ 'checked' if necropsy.gi_infused }}>
+            <label for="gi_infused">GI tract infused
+              <span class="hint">1 mL total at several points along the stretched tract.</span></label>
+          </div>
+        </div>
+        <div>
+          <div class="check">
+            <input type="checkbox" id="head_in_formical" name="head_in_formical" value="1"
+                   {{ 'checked' if necropsy.head_in_formical }}>
+            <label for="head_in_formical">Head placed in Formical-4
+              <span class="hint">48 hours of decalcification, then five coronal sections.</span></label>
+          </div>
+          <div class="grid c2">
+            <div class="field">
+              <label for="head_decal_start">Decalcification started</label>
+              <input type="date" id="head_decal_start" name="head_decal_start"
+                     value="{{ necropsy.head_decal_start if necropsy.head_decal_start else '' }}">
+            </div>
+            <div class="field">
+              <label for="head_decal_end">Came out</label>
+              <input type="date" id="head_decal_end" name="head_decal_end"
+                     value="{{ necropsy.head_decal_end if necropsy.head_decal_end else '' }}">
+            </div>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="brain_sectioned" name="brain_sectioned" value="1"
+                   {{ 'checked' if necropsy.brain_sectioned }}>
+            <label for="brain_sectioned">Brain sectioned into five coronal sections
+              <span class="hint">Sections 1&ndash;2 cranial surface down; 3, 4 and 5 caudal surface down.</span></label>
+          </div>
+          <div class="field">
+            <label for="carcass_disposition">Carcass disposition</label>
+            <input type="text" id="carcass_disposition" name="carcass_disposition"
+                   value="{{ necropsy.carcass_disposition }}" placeholder="designated bag, chest freezer">
+          </div>
+        </div>
+      </div>
+    </fieldset>
+  </div>
+</div>
+
+<a id="organs"></a>
+<div class="panel">
+  <div class="panel-head">
+    <h2>Organ examination</h2>
+    <span class="small muted">Tick only what is abnormal. Adding a gross finding ticks that organ automatically.</span>
+  </div>
+  <div class="panel-body">
+    {% if not organ_groups %}
+    <div class="table-empty">
+      This necropsy has no organ checklist.
+      {% if user.can_edit() %}
+      <form method="post" action="/necropsy/{{ necropsy.id }}/organs/rebuild" style="margin-top:10px;">
+        <button class="btn primary" type="submit">Build the organ checklist</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="note">
+      Tick an organ to record it as grossly abnormal; everything left unticked is
+      recorded as examined and normal. Paired organs are one entry &mdash; note the
+      side. Anything not on the list goes under "Other site not listed", or straight
+      into a gross finding below, which accepts any organ name.
+    </div>
+    {% endif %}
+    <div class="organ-groups">
+      {% for system, exams in organ_groups.items() %}
+      <div class="organ-group">
+        <h4>{{ system }}</h4>
+        {% for e in exams %}
+        <div class="organ-item {{ 'flagged' if e.result == 'abnormal' }}">
+          <label class="organ-check">
+            <input type="checkbox" name="organ_{{ e.id }}_abnormal" value="1"
+                   data-organ-toggle {{ 'checked' if e.result == 'abnormal' }}>
+            <span>{{ e.organ }}</span>
+          </label>
+          <input type="text" class="organ-note" name="organ_{{ e.id }}_note"
+                 value="{{ e.note }}"
+                 placeholder="{{ 'left / right, and a short note' if e.organ in protocol.LATERAL_ORGANS else 'short note' }}"
+                 {{ '' if (e.result == 'abnormal' or e.note) else 'hidden' }}>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if animal.echo_subset %}
+<a id="heart"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Heart (cardiovascular option)</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      <div class="field">
+        <label for="heart_weight_mg">Heart weight (mg)</label>
+        <input type="number" step="0.1" min="0" id="heart_weight_mg" name="heart_weight_mg"
+               value="{{ necropsy.heart_weight_mg if necropsy.heart_weight_mg is not none else '' }}">
+      </div>
+      <div class="field">
+        <label for="lv_mass_mg">Left ventricular mass (mg)</label>
+        <input type="number" step="0.1" min="0" id="lv_mass_mg" name="lv_mass_mg"
+               value="{{ necropsy.lv_mass_mg if necropsy.lv_mass_mg is not none else '' }}">
+      </div>
+      <div class="field">
+        <label for="rv_mass_mg">Right ventricular mass (mg)</label>
+        <input type="number" step="0.1" min="0" id="rv_mass_mg" name="rv_mass_mg"
+               value="{{ necropsy.rv_mass_mg if necropsy.rv_mass_mg is not none else '' }}">
+      </div>
+    </div>
+    <div class="check">
+      <input type="checkbox" id="heart_sections_collected" name="heart_sections_collected" value="1"
+             {{ 'checked' if necropsy.heart_sections_collected }}>
+      <label for="heart_sections_collected">Ventricular free wall sections collected in both orientations
+        <span class="hint">Transverse and longitudinal relative to myocyte alignment, for fiber cross-sectional area and Masson trichrome.</span>
+      </label>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<a id="summary"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Summary and status</h2></div>
+  <div class="panel-body">
+    <div class="field">
+      <label for="gross_summary">Gross diagnosis summary</label>
+      <textarea id="gross_summary" name="gross_summary" rows="3"
+                placeholder="Short narrative of the gross findings for this mouse">{{ necropsy.gross_summary }}</textarea>
+    </div>
+    <div class="field">
+      <label for="notes">Notes</label>
+      <textarea id="notes" name="notes" rows="2">{{ necropsy.notes }}</textarea>
+    </div>
+    <div class="grid c3">
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          {% for s in statuses %}
+          <option value="{{ s }}" {{ 'selected' if necropsy.status == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="trimmed_on">Trimmed on</label>
+        <input type="date" id="trimmed_on" name="trimmed_on"
+               value="{{ necropsy.trimmed_on if necropsy.trimmed_on else '' }}">
+      </div>
+      <div class="field">
+        <label for="submitted_on">Submitted to VTH</label>
+        <input type="date" id="submitted_on" name="submitted_on"
+               value="{{ necropsy.submitted_on if necropsy.submitted_on else '' }}">
+      </div>
+    </div>
+  </div>
+  {% if user.can_edit() %}
+  <div class="sticky-save">
+    <div class="small muted">{{ cassette_note }}</div>
+    <div class="btn-row">
+      <button class="btn primary" type="submit">Save necropsy</button>
+    </div>
+  </div>
+  {% endif %}
+</div>
+</form>
+<!-- ============ END MAIN FORM ============ -->
+
+<a id="findings"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Gross findings</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Organ</th><th>Finding</th><th>Size</th><th>Description</th><th></th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for f in findings %}
+        <tr>
+          <td>{{ f.organ }}{% if f.laterality %} <span class="small muted">{{ f.laterality }}</span>{% endif %}</td>
+          <td>{{ f.finding }}{% if f.count %} <span class="small muted">&times;{{ f.count }}</span>{% endif %}</td>
+          <td class="small nowrap">{{ f.dimensions }}</td>
+          <td class="small">
+            {{ f.description }}
+            {% if f.color or f.consistency %}
+            <div class="muted">{{ f.color }}{% if f.color and f.consistency %}, {% endif %}{{ f.consistency }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if f.suspect_neoplasm %}<span class="badge warn">suspect neoplasm</span>{% endif %}
+            {% if f.photographed %}<span class="badge plain">photo</span>{% endif %}
+          </td>
+          <td class="right">
+            {% if user.can_edit() %}
+            <form method="post" action="/necropsy/findings/{{ f.id }}/delete" class="inline-form"
+                  data-confirm="Remove this finding?">
+              <button class="btn small danger" type="submit">Remove</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="table-empty">No gross findings recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if user.can_edit() %}
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Add a finding</h3>
+    <form method="post" action="/necropsy/{{ necropsy.id }}/findings/add">
+      <div class="grid c3">
+        <div class="field">
+          <label for="f_organ">Organ</label>
+          <input list="organ_options" id="f_organ" name="organ" placeholder="any organ">
+          <datalist id="organ_options">
+            {% for o in organs %}<option value="{{ o }}">{% endfor %}
+          </datalist>
+          <div class="hint">Pick from the checklist or type anything.</div>
+        </div>
+        <div class="field">
+          <label for="f_finding">Finding</label>
+          <input list="finding_terms" id="f_finding" name="finding" placeholder="mass / nodule">
+          <datalist id="finding_terms">
+            {% for t in finding_terms %}<option value="{{ t }}">{% endfor %}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="f_laterality">Laterality</label>
+          <select id="f_laterality" name="laterality">
+            {% for l in laterality %}<option value="{{ l }}">{{ l or '(none)' }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid c4">
+        <div class="field">
+          <label for="f_length">Length (mm)</label>
+          <input type="number" step="0.1" min="0" id="f_length" name="length_mm">
+        </div>
+        <div class="field">
+          <label for="f_width">Width (mm)</label>
+          <input type="number" step="0.1" min="0" id="f_width" name="width_mm">
+        </div>
+        <div class="field">
+          <label for="f_height">Height (mm)</label>
+          <input type="number" step="0.1" min="0" id="f_height" name="height_mm">
+        </div>
+        <div class="field">
+          <label for="f_count">Number</label>
+          <input type="number" min="1" id="f_count" name="count">
+        </div>
+      </div>
+      <div class="grid c3">
+        <div class="field">
+          <label for="f_color">Colour</label>
+          <input type="text" id="f_color" name="color" placeholder="tan, red, white">
+        </div>
+        <div class="field">
+          <label for="f_consistency">Consistency</label>
+          <input type="text" id="f_consistency" name="consistency" placeholder="firm, soft, friable">
+        </div>
+        <div class="field">
+          <label for="f_location">Location detail</label>
+          <input type="text" id="f_location" name="location_detail" placeholder="cranial pole">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f_description">Description</label>
+        <textarea id="f_description" name="description" rows="2"></textarea>
+      </div>
+      <div class="grid c2">
+        <div class="check">
+          <input type="checkbox" id="f_suspect" name="suspect_neoplasm" value="1">
+          <label for="f_suspect">Suspected neoplasm</label>
+        </div>
+        <div class="check">
+          <input type="checkbox" id="f_photo" name="photographed" value="1">
+          <label for="f_photo">Photographed
+            <span class="hint">Include the mouse number, date and a ruler. Three photos per mouse.</span></label>
+        </div>
+      </div>
+      <button class="btn primary" type="submit">Add finding</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<a id="samples"></a>
+<div class="panel">
+  <div class="panel-head">
+    <h2>Samples</h2>
+    <div class="btn-row">
+      {% if user.can_edit() %}
+      <form method="post" action="/necropsy/{{ necropsy.id }}/samples/regenerate" class="inline-form">
+        <button class="btn small" type="submit">Add missing protocol samples</button>
+      </form>
+      <form method="post" action="/necropsy/{{ necropsy.id }}/blocks/generate" class="inline-form">
+        <button class="btn small" type="submit">Create BTSC blocks 1&ndash;3</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <form method="post" action="/necropsy/{{ necropsy.id }}/samples/save">
+  <div class="panel-body tight">
+    {% for set_name, items in sample_groups.items() %}
+    <div style="padding:12px 16px 2px;">
+      <h3>{{ set_name }}</h3>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:34px;"></th>
+            <th>Tissue</th><th>Type</th><th>Preservation</th>
+            <th style="width:110px;">Cassette</th><th style="width:130px;">Label</th>
+            <th>If not collected</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in items %}
+          <tr>
+            <td>
+              <input type="checkbox" name="sample_{{ s.id }}_collected" value="1"
+                     {{ 'checked' if s.collected }} {{ 'disabled' if not user.can_edit() }}>
+            </td>
+            <td>
+              {{ s.tissue }}
+              {% if s.notes %}<div class="small muted">{{ s.notes }}</div>{% endif %}
+            </td>
+            <td class="small">{{ s.sample_type }}</td>
+            <td class="small muted">{{ s.preservation }}</td>
+            <td><input type="text" name="sample_{{ s.id }}_cassette" value="{{ s.cassette_number }}"
+                       placeholder="{{ animal.label }}-1"></td>
+            <td><input type="text" name="sample_{{ s.id }}_label" value="{{ s.container_label }}"></td>
+            <td><input type="text" name="sample_{{ s.id }}_reason" value="{{ s.not_collected_reason }}"
+                       placeholder="reason"></td>
+            <td class="right">
+              {% if user.can_edit() and not (s.required and s.protocol_set in ('all mice', 'satellite (Attachment B)')) %}
+              <span class="small muted">&nbsp;</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="table-empty">No samples generated yet.</div>
+    {% endfor %}
+  </div>
+  {% if user.can_edit() %}
+  <div class="panel-foot">
+    <button class="btn primary" type="submit">Save sample checklist</button>
+  </div>
+  {% endif %}
+  </form>
+
+  {% if user.can_edit() %}
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Lesion-driven samples</h3>
+    <p class="small muted">The SOP calls for extra material when certain lesions are present.
+      Adding a trigger appends its samples to the checklist above.</p>
+    <div class="btn-row">
+      {% for block in conditional_samples %}
+      <form method="post" action="/necropsy/{{ necropsy.id }}/samples/conditional" class="inline-form">
+        <input type="hidden" name="trigger" value="{{ block.trigger }}">
+        <button class="btn small" type="submit">{{ block.trigger }}</button>
+      </form>
+      {% endfor %}
+    </div>
+
+    <h3 class="mt">Add a single sample</h3>
+    <form method="post" action="/necropsy/{{ necropsy.id }}/samples/add">
+      <div class="grid c4">
+        <div class="field">
+          <label for="s_tissue">Tissue</label>
+          <input type="text" id="s_tissue" name="tissue" required>
+        </div>
+        <div class="field">
+          <label for="s_type">Type</label>
+          <select id="s_type" name="sample_type">
+            {% for t in sample_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="s_pres">Preservation</label>
+          <select id="s_pres" name="preservation">
+            {% for p in preservation_methods %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="s_dest">Destination</label>
+          <select id="s_dest" name="destination">
+            {% for d in destinations %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="s_notes">Notes</label>
+        <input type="text" id="s_notes" name="notes">
+      </div>
+      <button class="btn" type="submit">Add sample</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<a id="photos"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Photographs</h2>
+    <span class="small muted">Include the mouse number and date in the frame, and a ruler for size.</span></div>
+  <div class="panel-body">
+    {% if photos %}
+    <div class="photo-grid">
+      {% for p in photos %}
+      <div class="photo-card">
+        <a href="/photos/{{ p.filename }}" target="_blank" rel="noopener">
+          <img src="/photos/{{ p.filename }}" alt="{{ p.caption or p.original_name }}" loading="lazy">
+        </a>
+        <div class="cap">
+          {{ p.caption or p.original_name }}
+          {% if user.can_edit() %}
+          <form method="post" action="/necropsy/photos/{{ p.id }}/delete" class="inline-form"
+                data-confirm="Delete this photo?">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted small">No photographs uploaded.</p>
+    {% endif %}
+
+    {% if user.can_edit() %}
+    <form method="post" action="/necropsy/{{ necropsy.id }}/photos" enctype="multipart/form-data" class="mt">
+      <div class="grid c2">
+        <div class="field">
+          <label for="photos">Images</label>
+          <input type="file" id="photos" name="photos" accept="image/*" multiple>
+          <div class="hint">JPEG, PNG, WebP, HEIC or TIFF, up to 25 MB each.</div>
+        </div>
+        <div class="field">
+          <label for="caption">Caption</label>
+          <input type="text" id="caption" name="caption" placeholder="What the photograph shows">
+        </div>
+      </div>
+      <button class="btn" type="submit">Upload</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

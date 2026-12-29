@@ -1,0 +1,18 @@
+# Kept deliberately short: every install needs approval on a managed machine.
+#
+# Minimum versions, not exact pins, so pip can resolve against whatever Python
+# the host has. The floors below matter:
+#   starlette >= 0.29  TemplateResponse takes request= as a keyword argument
+#   fastapi   >= 0.112 lifespan handlers (on_event was later removed)
+#   SQLAlchemy >= 2.0  the 2.x select() API and nulls_last() spelling
+#
+# Verified against Python 3.15.3, fastapi 0.170.3, starlette 1.11.2,
+# SQLAlchemy 2.1.10, Jinja2 3.1.6.
+
+fastapi>=0.112
+uvicorn>=0.27
+SQLAlchemy>=2.0
+Jinja2>=3.1
+python-multipart>=0.0.9
+bcrypt>=4.0
+openpyxl>=3.1

@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Mouse {{ animal.label }}{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/animals">Animals</a> &rsaquo; {{ animal.label }}</div>
+
+<div class="page-head">
+  <div>
+    <h1>Mouse {{ animal.label }}
+      {% if animal.biobank_satellite %}<span class="badge info">Attachment B satellite</span>{% endif %}
+      {% if animal.echo_subset %}<span class="badge info">Echo subset</span>{% endif %}
+    </h1>
+    <div class="sub">
+      {{ animal.sex }} &middot; {{ animal.group.display if animal.group else 'no group' }}
+      {% if animal.cohort %} &middot; {{ animal.cohort.name }}{% endif %}
+    </div>
+  </div>
+  <div class="btn-row">
+    {% if user.can_edit() %}
+      <a class="btn" href="/animals/{{ animal.id }}/edit">Edit</a>
+      {% if animal.status == 'alive' %}
+        <a class="btn" href="/monitoring/observe?animal={{ animal.id }}">Observation</a>
+        <a class="btn primary" href="/monitoring/death?animal={{ animal.id }}">Record death</a>
+      {% else %}
+        <a class="btn primary" href="/necropsy/{{ animal.id }}">
+          {{ 'Open necropsy' if animal.necropsy else 'Start necropsy' }}</a>
+      {% endif %}
+    {% endif %}
+    <a class="btn" href="/histopath/{{ animal.id }}">Histopathology</a>
+  </div>
+</div>
+
+{% if animal.mouse_id is none %}
+<div class="msg warn">
+  This animal has no Mouse ID. It was imported from {{ animal.source_row or 'the spreadsheet' }}
+  so that it stays in the study denominator. Add an ID through Edit if one is recovered.
+</div>
+{% endif %}
+{% if animal.status == 'excluded' %}
+<div class="msg warn"><strong>Excluded from the study.</strong>
+  {{ animal.exclusion_reason or 'No reason recorded.' }}</div>
+{% endif %}
+
+<div class="split">
+  <div>
+    <div class="panel">
+      <div class="panel-head"><h2>Animal</h2></div>
+      <div class="panel-body">
+        <div class="dl">
+          <dt>Status</dt>
+          <dd>
+            {% if animal.status == 'alive' %}<span class="badge ok">alive</span>
+            {% else %}<span class="badge warn">{{ animal.status }}</span>{% endif %}
+            {% if animal.death_type %} &middot; {{ animal.death_type }}{% endif %}
+          </dd>
+          <dt>Date of birth</dt><dd>{{ animal.dob | fmt_date or 'not recorded' }}</dd>
+          <dt>{{ 'Age today' if animal.status == 'alive' else 'Age at death' }}</dt>
+          <dd>
+            {% set age = animal.current_age_days if animal.status == 'alive' else animal.age_at_death_days %}
+            {% if age %}{{ age }} days
+              {% if animal.status == 'alive' and age < endpoint_age %}
+                <span class="muted small">({{ endpoint_age - age }} to the {{ endpoint_age }} day endpoint)</span>
+              {% elif animal.status == 'alive' %}
+                <span class="badge warn">past the {{ endpoint_age }} day endpoint</span>
+              {% endif %}
+            {% else %}not known{% endif %}
+          </dd>
+          {% if animal.death_date %}
+          <dt>Date of death</dt><dd>{{ animal.death_date | fmt_date }}</dd>
+          {% endif %}
+          {% if animal.death_notes %}
+          <dt>Death notes</dt><dd>{{ animal.death_notes }}</dd>
+          {% endif %}
+          <dt>Family</dt><dd>{{ animal.family or '-' }} <span class="muted small">gen {{ animal.generation or '?' }}</span></dd>
+          <dt>Coat</dt>
+          <dd>{{ protocol.COAT_COLORS.get(animal.coat, animal.coat) or '-' }}</dd>
+          <dt>Ear notch</dt>
+          <dd>{{ protocol.EAR_NOTCHES.get(animal.ear_notch, animal.ear_notch) or 'none' }}</dd>
+          <dt>Cage card</dt><dd class="mono">{{ animal.cage_card or '-' }}</dd>
+          <dt>Crate</dt><dd>{{ animal.crate or '-' }}{% if animal.shipping_compartment %} / compartment {{ animal.shipping_compartment }}{% endif %}</dd>
+          {% if animal.comments %}<dt>Comments</dt><dd>{{ animal.comments }}</dd>{% endif %}
+          {% if animal.source_row %}<dt>Imported from</dt><dd class="mono small">{{ animal.source_row }}</dd>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if findings %}
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Histopathology</h2>
+        <a class="btn small" href="/histopath/{{ animal.id }}">Open case</a>
+      </div>
+      <div class="panel-body tight table-scroll">
+        <table>
+          <thead><tr><th>Organ</th><th>Diagnosis</th><th>Class</th><th>Severity</th><th></th></tr></thead>
+          <tbody>
+            {% for f in findings %}
+            <tr>
+              <td>{{ f.organ }}</td>
+              <td>{{ f.display_term }}
+                {% if f.is_metastasis %}<span class="badge plain">metastasis</span>{% endif %}
+                {% if f.is_cause_of_death %}<span class="badge danger">cause of death</span>{% endif %}
+              </td>
+              <td class="small">{{ f.tumor_class }}</td>
+              <td class="small muted">{{ f.severity }}</td>
+              <td class="small muted">{{ f.diagnosed_by }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if samples %}
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Samples</h2>
+        <span class="small muted">
+          {{ samples | selectattr('collected') | list | length }} of {{ samples | length }} collected
+        </span>
+      </div>
+      <div class="panel-body tight table-scroll">
+        <table>
+          <thead><tr><th>Tissue</th><th>Type</th><th>Preservation</th><th>Set</th><th>Location</th><th></th></tr></thead>
+          <tbody>
+            {% for s in samples %}
+            <tr>
+              <td>{{ s.tissue }}</td>
+              <td class="small">{{ s.sample_type }}</td>
+              <td class="small muted">{{ s.preservation }}</td>
+              <td class="small muted">{{ s.protocol_set }}</td>
+              <td class="small mono">{{ s.location_display }}</td>
+              <td>
+                {% if s.collected %}<span class="badge ok">collected</span>
+                {% elif s.required %}<span class="badge warn">pending</span>
+                {% else %}<span class="badge plain">optional</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if animal.necropsy %}
+    <div class="panel">
+      <div class="panel-head"><h3>Necropsy</h3>
+        <a class="btn small" href="/necropsy/{{ animal.id }}">Open</a></div>
+      <div class="panel-body">
+        <div class="dl">
+          <dt>Status</dt><dd><span class="badge {{ 'ok' if animal.necropsy.status != 'in progress' else 'warn' }}">{{ animal.necropsy.status }}</span></dd>
+          <dt>Date</dt><dd>{{ animal.necropsy.necropsy_date | fmt_date }}</dd>
+          <dt>Prosector</dt><dd>{{ animal.necropsy.prosector or '-' }}</dd>
+          <dt>Body weight</dt><dd>{{ animal.necropsy.body_weight_g | fmt_number }} {{ 'g' if animal.necropsy.body_weight_g }}</dd>
+          <dt>Condition</dt><dd>{{ animal.necropsy.body_condition_score or '-' }}</dd>
+          <dt>Cassettes</dt><dd>{{ animal.necropsy.cassette_count }}</dd>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if echo_exams %}
+    <div class="panel">
+      <div class="panel-head"><h3>Echocardiography</h3>
+        <a class="btn small" href="/echo/animal/{{ animal.id }}">Open</a></div>
+      <div class="panel-body tight">
+        <table>
+          <tbody>
+            {% for e in echo_exams %}
+            <tr>
+              <td class="small">{{ e.timepoint }}</td>
+              <td class="small muted nowrap">{{ e.exam_date | fmt_date('%d %b %y') }}</td>
+              <td class="num small">{{ e.lv_ef | fmt_number(1) }}{{ '%' if e.lv_ef }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <div class="panel-head"><h3>Observations</h3>
+        {% if user.can_edit() and animal.status == 'alive' %}
+        <a class="btn small" href="/monitoring/observe?animal={{ animal.id }}">Add</a>{% endif %}
+      </div>
+      <div class="panel-body tight">
+        {% if observations %}
+        <table>
+          <tbody>
+            {% for o in observations %}
+            <tr>
+              <td class="nowrap small">{{ o.observed_on | fmt_date('%d %b %y') }}</td>
+              <td class="small">
+                {{ o.findings or 'routine check' }}
+                {% if o.palpable_mass %}<span class="badge warn">mass</span>{% endif %}
+                {% if o.body_weight_g %}<div class="muted">{{ o.body_weight_g }} g{% if o.body_condition_score %}, BC {{ o.body_condition_score }}{% endif %}</div>{% endif %}
+              </td>
+              <td class="right small muted">{{ o.observer }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="table-empty small">No observations recorded.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if irradiations %}
+    <div class="panel">
+      <div class="panel-head"><h3>Irradiation</h3></div>
+      <div class="panel-body tight">
+        <table>
+          <tbody>
+            {% for i in irradiations %}
+            <tr>
+              <td class="small nowrap">{{ i.exposure_date | fmt_date('%d %b %y') }}</td>
+              <td class="small">{{ i.radiation_type }} {{ i.dose_cgy }} cGy
+                {% if i.fraction_number %}<span class="muted">fraction {{ i.fraction_number }}/{{ i.total_fractions }}</span>{% endif %}
+              </td>
+              <td class="right small muted">{{ i.facility }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

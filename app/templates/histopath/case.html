@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+{% block title %}Case {{ animal.label }}{% endblock %}
+{% block content %}
+
+<div class="breadcrumb">
+  <a href="/histopath">Histopathology</a> &rsaquo;
+  <a href="/animals/{{ animal.id }}">mouse {{ animal.label }}</a>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>Case &mdash; mouse {{ animal.label }}</h1>
+    <div class="sub">
+      {{ animal.sex }} &middot; {{ animal.group.display if animal.group else 'no group' }}
+      {% if animal.age_at_death_days %} &middot; died at {{ animal.age_at_death_days }} days{% endif %}
+    </div>
+  </div>
+  <div class="btn-row">
+    {% if animal.necropsy %}<a class="btn" href="/necropsy/{{ animal.id }}">Necropsy</a>{% endif %}
+    <a class="btn" href="/animals/{{ animal.id }}">Animal record</a>
+  </div>
+</div>
+
+<div class="anchor-nav">
+  <a href="#blocks">Blocks &amp; slides ({{ blocks | length }})</a>
+  <a href="#findings">Diagnoses ({{ findings | length }})</a>
+  {% if has_solid_tumor %}<a href="#lung">Lung metastases</a>{% endif %}
+  <a href="#ihc">IHC panel</a>
+</div>
+
+{% if animal.necropsy and animal.necropsy.gross_summary %}
+<div class="note"><strong>Gross summary.</strong> {{ animal.necropsy.gross_summary }}</div>
+{% endif %}
+
+{% if has_solid_tumor and not (lung_check and lung_check.examined) %}
+<div class="msg warn">
+  This animal has a solid tumour diagnosis. The scope of work requires the lung fields
+  to be examined for micrometastases. Record that below.
+</div>
+{% endif %}
+
+<a id="blocks"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Blocks and slides</h2></div>
+  <div class="panel-body tight">
+    {% for b in blocks %}
+    <div style="padding:12px 16px; border-bottom:1px solid var(--line-2);">
+      <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <strong class="mono">{{ b.block_code }}</strong>
+          <span class="badge plain">{{ b.block_set }}</span>
+          {% if b.decalcified %}<span class="badge info">decalcified</span>{% endif %}
+          <div class="small muted">{{ b.tissues }}</div>
+        </div>
+        <div class="btn-row">
+          {% if user.can_edit() %}
+          <form method="post" action="/histopath/blocks/{{ b.id }}/delete" class="inline-form"
+                data-confirm="Remove block {{ b.block_code }}?">
+            <button class="btn small danger" type="submit">Remove</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if b.slides %}
+      <table style="margin-top:8px;">
+        <tbody>
+          {% for s in b.slides %}
+          <tr>
+            <td class="mono small">{{ s.slide_code }}</td>
+            <td class="small">{{ s.stain }}</td>
+            <td class="small muted">{{ s.cut_on | fmt_date('%d %b %y') }}</td>
+            <td class="small">{{ s.status }}</td>
+            <td class="right">
+              {% if user.can_edit() %}
+              <form method="post" action="/histopath/slides/{{ s.id }}/delete" class="inline-form"
+                    data-confirm="Remove this slide?">
+                <button class="btn small danger" type="submit">Remove</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if user.can_edit() %}
+      <form method="post" action="/histopath/blocks/{{ b.id }}/slides/add" class="filters" style="margin-top:8px;">
+        <div class="field">
+          <label>Stain</label>
+          <select name="stain">
+            {% for st in slide_stains %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Slide code</label>
+          <input type="text" name="slide_code" placeholder="auto">
+        </div>
+        <div class="field">
+          <label>Cut on</label>
+          <input type="date" name="cut_on" value="{{ today() }}">
+        </div>
+        <div class="field"><label>&nbsp;</label><button class="btn small" type="submit">Add slide</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="table-empty">
+      No blocks yet.
+      {% if animal.necropsy and user.can_edit() %}
+      <form method="post" action="/necropsy/{{ animal.necropsy.id }}/blocks/generate" style="margin-top:10px;">
+        <button class="btn primary" type="submit">Create the BTSC standard blocks 1&ndash;3</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if user.can_edit() %}
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Add a block</h3>
+    <form method="post" action="/histopath/{{ animal.id }}/blocks/add">
+      <div class="grid c4">
+        <div class="field">
+          <label for="block_code">Block code</label>
+          <input type="text" id="block_code" name="block_code" placeholder="{{ animal.label }}-4">
+        </div>
+        <div class="field">
+          <label for="block_number">Number</label>
+          <input type="number" id="block_number" name="block_number" min="1">
+        </div>
+        <div class="field">
+          <label for="block_set">Set</label>
+          <select id="block_set" name="block_set">
+            <option value="lesion">lesion</option>
+            <option value="BTSC standard">BTSC standard</option>
+            <option value="cardiovascular">cardiovascular</option>
+            <option value="other">other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="embedded_on">Embedded on</label>
+          <input type="date" id="embedded_on" name="embedded_on">
+        </div>
+      </div>
+      <div class="field">
+        <label for="tissues">Tissues</label>
+        <input type="text" id="tissues" name="tissues" placeholder="mammary mass with adjacent normal tissue">
+      </div>
+      <div class="check">
+        <input type="checkbox" id="decalcified" name="decalcified" value="1">
+        <label for="decalcified">Decalcified in Formical-4</label>
+      </div>
+      <button class="btn" type="submit">Add block</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<a id="findings"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Microscopic diagnoses</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Organ</th><th>Diagnosis</th><th>Category</th><th>Class</th>
+            <th>Severity</th><th>Flags</th><th>By</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for f in findings %}
+        <tr>
+          <td>{{ f.organ }}{% if f.laterality %} <span class="small muted">{{ f.laterality }}</span>{% endif %}</td>
+          <td><strong>{{ f.display_term }}</strong>
+            {% if f.comment %}<div class="small muted">{{ f.comment }}</div>{% endif %}
+            {% if f.block %}<div class="small mono muted">{{ f.block.block_code }}</div>{% endif %}
+          </td>
+          <td class="small">{{ f.category }}{% if f.malignancy and f.malignancy != 'not applicable' %}<div class="muted">{{ f.malignancy }}</div>{% endif %}</td>
+          <td class="small">{{ f.tumor_class if f.tumor_class != 'not applicable' else '' }}</td>
+          <td class="small muted">{{ f.severity }}{% if f.distribution %}, {{ f.distribution }}{% endif %}</td>
+          <td>
+            {% if f.is_primary_tumor %}<span class="badge info">primary</span>{% endif %}
+            {% if f.is_metastasis %}<span class="badge plain">metastasis</span>{% endif %}
+            {% if f.micrometastasis %}<span class="badge plain">micromet</span>{% endif %}
+            {% if f.is_cause_of_death %}<span class="badge danger">cause of death</span>{% endif %}
+          </td>
+          <td class="small muted">{{ f.diagnosed_by }}<div>{{ f.diagnosed_on | fmt_date('%d %b %y') }}</div></td>
+          <td class="right">
+            {% if user.can_diagnose() %}
+            <form method="post" action="/histopath/findings/{{ f.id }}/delete" class="inline-form"
+                  data-confirm="Remove this diagnosis?">
+              <button class="btn small danger" type="submit">Remove</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="table-empty">No diagnoses recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if user.can_diagnose() %}
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <h3>Record a diagnosis</h3>
+    <form method="post" action="/histopath/{{ animal.id }}/findings/add">
+      <div class="grid c2">
+        <div class="field">
+          <label for="diagnosis_id">Term from the vocabulary</label>
+          <select id="diagnosis_id" name="diagnosis_id">
+            <option value="">(use free text instead)</option>
+            {% for d in diagnoses %}
+            <option value="{{ d.id }}" data-organ="{{ d.organ }}" data-category="{{ d.category }}"
+                    data-malignancy="{{ d.malignancy }}" data-class="{{ d.tumor_class }}">
+              {{ d.organ ~ ' - ' if d.organ }}{{ d.term }}{{ ' (' ~ d.category ~ ')' if d.category == 'non-neoplastic' }}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="hint">Missing a term? Add it under <a href="/histopath/diagnoses">Diagnosis vocabulary</a>.</div>
+        </div>
+        <div class="field">
+          <label for="diagnosis_text">Or type a diagnosis</label>
+          <input type="text" id="diagnosis_text" name="diagnosis_text">
+        </div>
+      </div>
+      <div class="grid c4">
+        <div class="field">
+          <label for="organ">Organ</label>
+          <input list="organ_list" id="organ" name="organ">
+          <datalist id="organ_list">
+            {% for o in all_organs %}<option value="{{ o }}">{% endfor %}
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" name="category">
+            <option value="">(from the term)</option>
+            <option value="neoplastic">neoplastic</option>
+            <option value="non-neoplastic">non-neoplastic</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="malignancy">Behaviour</label>
+          <select id="malignancy" name="malignancy">
+            <option value="">(from the term)</option>
+            {% for m in malignancy_terms %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="tumor_class">Tumour class</label>
+          <select id="tumor_class" name="tumor_class">
+            <option value="">(from the term)</option>
+            {% for t in tumor_classes %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+          <div class="hint">Drives the tumour-free survival curves.</div>
+        </div>
+      </div>
+      <div class="grid c4">
+        <div class="field">
+          <label for="severity">Severity</label>
+          <select id="severity" name="severity">
+            {% for s in severity_grades %}<option value="{{ s }}">{{ s or '(none)' }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="distribution">Distribution</label>
+          <select id="distribution" name="distribution">
+            {% for d in distribution_terms %}<option value="{{ d }}">{{ d or '(none)' }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="laterality">Laterality</label>
+          <select id="laterality" name="laterality">
+            {% for l in laterality %}<option value="{{ l }}">{{ l or '(none)' }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="block_id">Block</label>
+          <select id="block_id" name="block_id">
+            <option value="">(none)</option>
+            {% for b in blocks %}<option value="{{ b.id }}">{{ b.block_code }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid c2">
+        <div>
+          <div class="check">
+            <input type="checkbox" id="is_primary_tumor" name="is_primary_tumor" value="1">
+            <label for="is_primary_tumor">Primary tumour</label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="is_metastasis" name="is_metastasis" value="1">
+            <label for="is_metastasis">Metastasis
+              <span class="hint">Metastases are excluded from incidence counts in the tumour spectrum.</span></label>
+          </div>
+        </div>
+        <div>
+          <div class="check">
+            <input type="checkbox" id="micrometastasis" name="micrometastasis" value="1">
+            <label for="micrometastasis">Micrometastasis</label>
+          </div>
+          <div class="check">
+            <input type="checkbox" id="is_cause_of_death" name="is_cause_of_death" value="1">
+            <label for="is_cause_of_death">Most likely cause of death</label>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="comment">Comment</label>
+        <textarea id="comment" name="comment" rows="2"></textarea>
+      </div>
+      <button class="btn primary" type="submit">Record diagnosis</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<a id="lung"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Lung examination for micrometastases</h2></div>
+  <div class="panel-body">
+    <p class="small muted">Required for every mouse with a solid tumour.</p>
+    {% if user.can_diagnose() %}
+    <form method="post" action="/histopath/{{ animal.id }}/lungcheck">
+      <div class="check">
+        <input type="checkbox" id="examined" name="examined" value="1"
+               {{ 'checked' if lung_check and lung_check.examined }}>
+        <label for="examined">Lung fields examined histologically</label>
+      </div>
+      <div class="grid c4">
+        <div class="field">
+          <label for="micrometastases_present">Micrometastases</label>
+          <select id="micrometastases_present" name="micrometastases_present">
+            <option value="" {{ 'selected' if not lung_check or lung_check.micrometastases_present is none }}>not determined</option>
+            <option value="yes" {{ 'selected' if lung_check and lung_check.micrometastases_present }}>present</option>
+            <option value="no" {{ 'selected' if lung_check and lung_check.micrometastases_present is false }}>absent</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="foci_count">Foci counted</label>
+          <input type="number" min="0" id="foci_count" name="foci_count"
+                 value="{{ lung_check.foci_count if lung_check and lung_check.foci_count is not none else '' }}">
+        </div>
+        <div class="field">
+          <label for="source_tumor">Source tumour</label>
+          <input type="text" id="source_tumor" name="source_tumor"
+                 value="{{ lung_check.source_tumor if lung_check else '' }}">
+        </div>
+        <div class="field">
+          <label for="examined_on">Examined on</label>
+          <input type="date" id="examined_on" name="examined_on"
+                 value="{{ lung_check.examined_on if lung_check and lung_check.examined_on else today() }}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="lung_notes">Notes</label>
+        <input type="text" id="lung_notes" name="notes" value="{{ lung_check.notes if lung_check else '' }}">
+      </div>
+      <button class="btn primary" type="submit">Save lung examination</button>
+    </form>
+    {% elif lung_check %}
+    <div class="dl">
+      <dt>Examined</dt><dd>{{ lung_check.examined | yes_no }}</dd>
+      <dt>Micrometastases</dt>
+      <dd>{{ 'not determined' if lung_check.micrometastases_present is none else ('present' if lung_check.micrometastases_present else 'absent') }}</dd>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<a id="ihc"></a>
+<div class="panel">
+  <div class="panel-head"><h2>Immunohistochemistry panel</h2></div>
+  <div class="panel-body">
+    <p class="small muted">
+      Diagnostic panel for round cell and haematopoietic tumours: CD45, CD3, B220, Iba1 and MPO.
+      {% if not has_round_cell %}No round cell tumour has been recorded for this animal yet.{% endif %}
+    </p>
+    {% if user.can_diagnose() %}
+    <form method="post" action="/histopath/{{ animal.id }}/ihc">
+      <div class="grid c2">
+        <div class="field">
+          <label for="ihc_block">Block</label>
+          <select id="ihc_block" name="block_id">
+            <option value="">(not specified)</option>
+            {% for b in blocks %}<option value="{{ b.id }}">{{ b.block_code }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="read_on">Read on</label>
+          <input type="date" id="read_on" name="read_on" value="{{ today() }}">
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Marker</th><th>Result</th><th>Intensity</th><th>% positive</th><th>Notes</th></tr></thead>
+          <tbody>
+            {% for m in ihc_markers %}
+            {% set existing = ihc.get(m) %}
+            <tr>
+              <td><strong>{{ m }}</strong></td>
+              <td>
+                <select name="ihc_{{ m }}_result">
+                  <option value="" {{ 'selected' if not existing }}>(not read)</option>
+                  {% for r in ihc_results %}
+                  <option value="{{ r }}" {{ 'selected' if existing and existing.result == r }}>{{ r }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <select name="ihc_{{ m }}_intensity">
+                  <option value="">-</option>
+                  {% for i in ['weak', 'moderate', 'strong'] %}
+                  <option value="{{ i }}" {{ 'selected' if existing and existing.intensity == i }}>{{ i }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input type="number" step="1" min="0" max="100" name="ihc_{{ m }}_percent"
+                         value="{{ existing.percent_positive if existing and existing.percent_positive is not none else '' }}"></td>
+              <td><input type="text" name="ihc_{{ m }}_notes" value="{{ existing.notes if existing else '' }}"></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <button class="btn primary mt" type="submit">Save IHC panel</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Fill the organ and classification fields from the chosen vocabulary term. */
+document.addEventListener("DOMContentLoaded", function () {
+  var select = document.getElementById("diagnosis_id");
+  if (!select) return;
+  select.addEventListener("change", function () {
+    var option = select.options[select.selectedIndex];
+    if (!option || !option.value) return;
+    var organ = document.getElementById("organ");
+    if (organ && !organ.value) organ.value = option.dataset.organ || "";
+    ["category", "malignancy"].forEach(function (name) {
+      var field = document.getElementById(name);
+      if (field && !field.value) field.value = option.dataset[name] || "";
+    });
+    var cls = document.getElementById("tumor_class");
+    if (cls && !cls.value) cls.value = option.dataset["class"] || "";
+  });
+});
+</script>
+{% endblock %}

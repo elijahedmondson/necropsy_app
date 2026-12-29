@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Diagnosis vocabulary{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/histopath">Histopathology</a> &rsaquo; vocabulary</div>
+
+<div class="page-head">
+  <div>
+    <h1>Diagnosis vocabulary</h1>
+    <div class="sub">{{ diagnoses | length }} terms &middot; based on INHAND / Society of Toxicologic Pathology nomenclature</div>
+  </div>
+</div>
+
+<div class="note">
+  The <strong>tumour class</strong> on each term decides which survival curve it feeds:
+  "solid" counts toward solid-tumour-free survival, "leukemia/lymphoma" toward
+  leukemia and lymphoma-free survival. A pathologist can override the class on any
+  individual diagnosis, and free text is always accepted on a case.
+</div>
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/histopath/diagnoses" class="filters">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}" placeholder="Term, organ or synonym">
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="">Any</option>
+          <option value="neoplastic" {{ 'selected' if params.get('category') == 'neoplastic' }}>neoplastic</option>
+          <option value="non-neoplastic" {{ 'selected' if params.get('category') == 'non-neoplastic' }}>non-neoplastic</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="inactive">Retired terms</label>
+        <select id="inactive" name="inactive">
+          <option value="">hidden</option>
+          <option value="1" {{ 'selected' if params.get('inactive') == '1' }}>shown</option>
+        </select>
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Filter</button></div>
+      <div class="field"><label>&nbsp;</label><a class="btn" href="/histopath/diagnoses">Clear</a></div>
+    </form>
+  </div>
+</div>
+
+{% if user.can_diagnose() %}
+<div class="panel">
+  <div class="panel-head"><h2>Add a term</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/histopath/diagnoses/add">
+      <div class="grid c3">
+        <div class="field">
+          <label for="term">Term</label>
+          <input type="text" id="term" name="term" required placeholder="Hepatocellular carcinoma">
+        </div>
+        <div class="field">
+          <label for="organ">Organ</label>
+          <input list="organs" id="organ" name="organ">
+          <datalist id="organs">{% for o in all_organs %}<option value="{{ o }}">{% endfor %}</datalist>
+        </div>
+        <div class="field">
+          <label for="organ_system">Organ system</label>
+          <select id="organ_system" name="organ_system">
+            <option value="">(none)</option>
+            {% for s in organ_systems %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="category_new">Category</label>
+          <select id="category_new" name="category">
+            <option value="neoplastic">neoplastic</option>
+            <option value="non-neoplastic">non-neoplastic</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="malignancy">Behaviour</label>
+          <select id="malignancy" name="malignancy">
+            {% for m in malignancy_terms %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="tumor_class">Tumour class</label>
+          <select id="tumor_class" name="tumor_class">
+            {% for t in tumor_classes %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="synonyms">Synonyms</label>
+        <input type="text" id="synonyms" name="synonyms" placeholder="comma separated, used by search">
+      </div>
+      <button class="btn primary" type="submit">Add term</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Organ</th><th>Term</th><th>Category</th><th>Behaviour</th>
+            <th>Class</th><th class="num">Used</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for d in diagnoses %}
+        <tr class="{{ 'row-muted' if not d.is_active }}">
+          <td class="small">{{ d.organ or '-' }}<div class="muted">{{ d.organ_system }}</div></td>
+          <td><strong>{{ d.term }}</strong>
+            {% if d.synonyms %}<div class="small muted">{{ d.synonyms }}</div>{% endif %}
+            {% if not d.is_active %}<span class="badge plain">retired</span>{% endif %}
+          </td>
+          <td class="small">{{ d.category }}</td>
+          <td class="small">{{ d.malignancy }}</td>
+          <td class="small">
+            {% if d.tumor_class == 'leukemia/lymphoma' %}<span class="badge info">{{ d.tumor_class }}</span>
+            {% elif d.tumor_class == 'solid' %}<span class="badge plain">solid</span>
+            {% elif d.tumor_class == 'round cell' %}<span class="badge plain">round cell</span>
+            {% endif %}
+          </td>
+          <td class="num">{{ usage.get(d.id, 0) }}</td>
+          <td class="right">
+            {% if user.can_diagnose() %}
+            <form method="post" action="/histopath/diagnoses/{{ d.id }}/update" class="inline-form">
+              <input type="hidden" name="action" value="toggle">
+              <button class="btn small" type="submit">{{ 'Reactivate' if not d.is_active else 'Retire' }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="table-empty">No terms match.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

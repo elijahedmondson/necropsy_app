@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Necropsy &mdash; mouse {{ animal.label }}{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/necropsy">Necropsy</a> &rsaquo; mouse {{ animal.label }}</div>
+<div class="page-head"><div><h1>Mouse {{ animal.label }}</h1>
+  <div class="sub">{{ animal.sex }} &middot; {{ animal.group.display if animal.group else 'no group' }}</div></div></div>
+
+<div class="panel">
+  <div class="panel-body" style="text-align:center; padding:40px 24px;">
+    <h2>No necropsy record yet</h2>
+    <p class="muted" style="max-width:460px; margin:8px auto 20px;">
+      Starting a necropsy creates the organ examination checklist for a
+      {{ animal.sex | lower }} and the protocol sample list from the SOP
+      {%- if animal.biobank_satellite %}, including the Attachment B frozen tissue set
+      {%- endif %}{% if animal.echo_subset %}, including the ventricular sections for the
+      cardiovascular option{% endif %}.
+    </p>
+
+    {% if animal.status == 'alive' %}
+    <div class="msg warn" style="text-align:left;">
+      This animal is still recorded as alive. Record the death first so the date and
+      manner of death are captured for the survival analysis.
+    </div>
+    <a class="btn primary" href="/monitoring/death?animal={{ animal.id }}">Record death</a>
+    {% elif user.can_edit() %}
+    <form method="post" action="/necropsy/start">
+      <input type="hidden" name="animal_id" value="{{ animal.id }}">
+      <button class="btn primary" type="submit">Start the necropsy</button>
+    </form>
+    {% else %}
+    <p class="muted">Your account has read-only access.</p>
+    {% endif %}
+
+    <div class="mt"><a href="/animals/{{ animal.id }}">Back to the animal record</a></div>
+  </div>
+</div>
+{% endblock %}

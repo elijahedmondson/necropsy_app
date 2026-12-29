@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/admin">Administration</a> &rsaquo; users</div>
+<div class="page-head"><div><h1>User accounts</h1>
+  <div class="sub">{{ users | length }} account{{ '' if users | length == 1 else 's' }}</div></div></div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Add an account</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/admin/users/add">
+      <div class="grid c3">
+        <div class="field">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input type="text" id="full_name" name="full_name">
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email">
+        </div>
+        <div class="field">
+          <label for="site">Site</label>
+          <input type="text" id="site" name="site" placeholder="Colorado State University">
+        </div>
+        <div class="field">
+          <label for="role">Role</label>
+          <select id="role" name="role">
+            {% for key, description in roles.items() %}
+            <option value="{{ key }}" {{ 'selected' if key == 'technician' }}>{{ key }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="password">Initial password</label>
+          <input type="text" id="password" name="password" minlength="10" required autocomplete="off">
+          <div class="hint">At least 10 characters. They must change it at first sign in.</div>
+        </div>
+      </div>
+      <button class="btn primary" type="submit">Create account</button>
+    </form>
+  </div>
+  <div class="panel-foot small muted">
+    {% for key, description in roles.items() %}
+    <div><strong>{{ key }}</strong> &mdash; {{ description | replace(key ~ ' - ', '') }}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Username</th><th>Name</th><th>Site</th><th>Role</th>
+            <th>Last sign in</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr class="{{ 'row-muted' if not u.is_active }}">
+          <td><strong>{{ u.username }}</strong>
+            {% if u.must_change_password %}<span class="badge warn">must reset</span>{% endif %}</td>
+          <td>{{ u.full_name }}<div class="small muted">{{ u.email }}</div></td>
+          <td class="small">{{ u.site }}</td>
+          <td>
+            <form method="post" action="/admin/users/{{ u.id }}/update" class="inline-form">
+              <input type="hidden" name="full_name" value="{{ u.full_name }}">
+              <input type="hidden" name="email" value="{{ u.email }}">
+              <input type="hidden" name="initials" value="{{ u.initials }}">
+              <input type="hidden" name="site" value="{{ u.site }}">
+              <select name="role" onchange="this.form.submit()">
+                {% for key in roles %}
+                <option value="{{ key }}" {{ 'selected' if u.role == key }}>{{ key }}</option>
+                {% endfor %}
+              </select>
+            </form>
+          </td>
+          <td class="small muted nowrap">{{ u.last_login | fmt_date('%d %b %y') or 'never' }}</td>
+          <td>{% if u.is_active %}<span class="badge ok">active</span>
+              {% else %}<span class="badge plain">disabled</span>{% endif %}</td>
+          <td class="right">
+            <div class="btn-row" style="justify-content:flex-end;">
+              <form method="post" action="/admin/users/{{ u.id }}/update" class="inline-form">
+                <input type="hidden" name="action" value="toggle_active">
+                <button class="btn small" type="submit">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+              </form>
+              <form method="post" action="/admin/users/{{ u.id }}/update" class="inline-form"
+                    style="display:flex; gap:4px;">
+                <input type="hidden" name="action" value="reset_password">
+                <input type="text" name="password" placeholder="new password" minlength="10"
+                       style="width:150px;" autocomplete="off">
+                <button class="btn small" type="submit">Reset</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

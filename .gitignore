@@ -1,0 +1,49 @@
+# Study data — never commit any of this.
+# The database holds the live animal records; the photographs and imported
+# workbooks are study material; the secret key signs everyone's session.
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+secret_key.txt
+.env
+*.env
+
+# Source study documents. These belong in the study's own records, not in a
+# code repository.
+*.xlsx
+*.xlsm
+*.docx
+*.pdf
+BNL*.xlsx
+
+# Generated previews that embed real animal data.
+*necropsy application preview.html
+worksheet-sample-*.html
+necropsy_app_preview/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test and run output
+selftest-output.txt
+*.log

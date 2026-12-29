@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Data quality{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/reports">Reports</a> &rsaquo; data quality</div>
+
+<div class="page-head">
+  <div>
+    <h1>Data quality</h1>
+    <div class="sub">Records worth settling before an annual report goes out</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Dead with no necropsy record</h2>
+    <span class="badge {{ 'warn' if dead_no_necropsy else 'ok' }}">{{ dead_no_necropsy | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    {% if dead_no_necropsy %}
+    <table>
+      <thead><tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Died</th><th>Manner</th><th></th></tr></thead>
+      <tbody>
+        {% for a in dead_no_necropsy %}
+        <tr>
+          <td><a href="/animals/{{ a.id }}">{{ a.label }}</a></td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td class="nowrap">{{ a.death_date | fmt_date('%d %b %y') }}</td>
+          <td class="small">{{ a.death_type }}</td>
+          <td class="right"><a class="btn small" href="/necropsy/{{ a.id }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="table-empty">Every death has a necropsy record.</div>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Necropsies still in progress</h2>
+    <span class="badge {{ 'warn' if in_progress else 'ok' }}">{{ in_progress | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    {% if in_progress %}
+    <table>
+      <thead><tr><th>Mouse</th><th>Date</th><th>Prosector</th><th class="num">Cassettes</th><th></th></tr></thead>
+      <tbody>
+        {% for n in in_progress %}
+        <tr>
+          <td><a href="/necropsy/{{ n.animal_id }}">{{ n.animal.label if n.animal else n.animal_id }}</a></td>
+          <td class="nowrap">{{ n.necropsy_date | fmt_date('%d %b %y') }}</td>
+          <td class="small">{{ n.prosector }}</td>
+          <td class="num">{{ n.cassette_count }}</td>
+          <td class="right"><a class="btn small" href="/necropsy/{{ n.animal_id }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="table-empty">No open necropsies.</div>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Off study with no date of death</h2>
+    <span class="badge {{ 'danger' if missing_dates else 'ok' }}">{{ missing_dates | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    {% if missing_dates %}
+    <p class="small muted" style="padding:10px 16px 0;">
+      These animals have no survival time and will be dropped from a Kaplan-Meier analysis.
+    </p>
+    <table>
+      <thead><tr><th>Mouse</th><th>Sex</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+      <tbody>
+        {% for a in missing_dates %}
+        <tr>
+          <td><a href="/animals/{{ a.id }}">{{ a.label }}</a></td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.status }}</td>
+          <td class="small muted">{{ a.death_notes or a.comments }}</td>
+          <td class="right"><a class="btn small" href="/animals/{{ a.id }}/edit">Fix</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="table-empty">Every animal off study has a date of death.</div>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Lung examinations outstanding</h2>
+    <span class="badge {{ 'warn' if lung_outstanding else 'ok' }}">{{ lung_outstanding | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    {% if lung_outstanding %}
+    <p class="small muted" style="padding:10px 16px 0;">
+      Mice with a solid tumour whose lung fields have not yet been examined for micrometastases.
+    </p>
+    <table>
+      <thead><tr><th>Mouse</th><th>Sex</th><th></th></tr></thead>
+      <tbody>
+        {% for a in lung_outstanding %}
+        <tr>
+          <td><a href="/histopath/{{ a.id }}">{{ a.label }}</a></td>
+          <td>{{ a.sex }}</td>
+          <td class="right"><a class="btn small" href="/histopath/{{ a.id }}#lung">Record</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="table-empty">All solid tumour mice have had their lungs examined.</div>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Required samples not collected</h2>
+    <span class="badge {{ 'warn' if required_missing else 'ok' }}">{{ required_missing | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    {% if required_missing %}
+    <table>
+      <thead><tr><th>Mouse</th><th>Sex</th><th>Tissue</th><th>Reason given</th></tr></thead>
+      <tbody>
+        {% for animal_id, mouse_id, sex, tissue, reason in required_missing %}
+        <tr>
+          <td><a href="/necropsy/{{ animal_id }}">{{ mouse_id or animal_id }}</a></td>
+          <td>{{ sex }}</td>
+          <td>{{ tissue }}</td>
+          <td class="small {{ 'muted' if reason else '' }}">
+            {{ reason or 'no reason recorded' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="table-empty">Every required sample on a closed necropsy was collected.</div>{% endif %}
+  </div>
+</div>
+
+{% if no_id %}
+<div class="panel">
+  <div class="panel-head"><h2>Animals with no Mouse ID</h2>
+    <span class="badge plain">{{ no_id | length }}</span></div>
+  <div class="panel-body tight table-scroll">
+    <p class="small muted" style="padding:10px 16px 0;">
+      Imported so they stay in the study denominator. Give them an ID if one is recovered.
+    </p>
+    <table>
+      <thead><tr><th>Record</th><th>Sex</th><th>Group</th><th>Comments</th><th>Source</th><th></th></tr></thead>
+      <tbody>
+        {% for a in no_id %}
+        <tr>
+          <td><a href="/animals/{{ a.id }}">{{ a.label }}</a></td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td class="small">{{ a.comments }}</td>
+          <td class="small mono muted">{{ a.source_row }}</td>
+          <td class="right"><a class="btn small" href="/animals/{{ a.id }}/edit">Edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

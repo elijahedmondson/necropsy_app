@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Your account{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Your account</h1><div class="sub">{{ account.username }}</div></div>
+  <a class="btn" href="/account/password">Change password</a>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Profile</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/account/profile">
+      <div class="grid c2">
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input type="text" id="full_name" name="full_name" value="{{ account.full_name }}">
+          <div class="hint">Shown as the prosector or pathologist on records you create.</div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" value="{{ account.email }}">
+        </div>
+        <div class="field">
+          <label for="initials">Initials</label>
+          <input type="text" id="initials" name="initials" value="{{ account.initials }}" maxlength="8">
+        </div>
+        <div class="field">
+          <label for="site">Site</label>
+          <input type="text" id="site" name="site" value="{{ account.site }}"
+                 placeholder="Colorado State University">
+        </div>
+      </div>
+      <button class="btn primary" type="submit">Save profile</button>
+    </form>
+  </div>
+  <div class="panel-foot small muted">
+    Role: <strong>{{ account.role }}</strong>.
+    {% if account.role == 'viewer' %}You have read-only access.
+    {% elif account.role == 'technician' %}You may enter animals, necropsies and samples.
+    {% elif account.role == 'pathologist' %}You may enter diagnoses as well as necropsy data.
+    {% else %}You have full access including user management.{% endif %}
+    Only an administrator can change this.
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Tissue microarrays{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/histopath">Histopathology</a> &rsaquo; tissue microarrays</div>
+
+<div class="page-head">
+  <div>
+    <h1>Tissue microarrays</h1>
+    <div class="sub">Round cell and haematopoietic tumours selected for the IHC panel</div>
+  </div>
+</div>
+
+<div class="note">
+  The scope of work selects round cell tumours, including lymphoid and non-lymphoid
+  malignancies, for tissue microarray construction and immunohistochemistry with
+  CD45, CD3, B220, Iba1 and MPO. {{ candidates | length }} animal(s) currently carry a
+  round cell or leukemia/lymphoma diagnosis.
+</div>
+
+{% if user.can_diagnose() %}
+<div class="panel">
+  <div class="panel-head"><h2>New array</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/histopath/tma/add" class="filters">
+      <div class="field grow">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" required placeholder="GCR round cell TMA 1">
+      </div>
+      <div class="field">
+        <label for="rows">Rows</label>
+        <input type="number" id="rows" name="rows" min="1" value="10">
+      </div>
+      <div class="field">
+        <label for="columns">Columns</label>
+        <input type="number" id="columns" name="columns" min="1" value="10">
+      </div>
+      <div class="field">
+        <label for="constructed_on">Constructed</label>
+        <input type="date" id="constructed_on" name="constructed_on">
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Create</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% for t in tmas %}
+<div class="panel">
+  <div class="panel-head">
+    <h2>{{ t.name }}</h2>
+    <span class="small muted">{{ t.cores | length }} cores{% if t.rows and t.columns %} of {{ t.rows * t.columns }}{% endif %}</span>
+  </div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Position</th><th>Mouse</th><th>Tissue</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for c in t.cores | sort(attribute='core_position') %}
+        <tr>
+          <td class="mono">{{ c.core_position }}</td>
+          <td>{% if c.animal_id %}<a href="/histopath/{{ c.animal_id }}">open</a>{% endif %}</td>
+          <td>{{ c.tissue }}</td>
+          <td class="small muted">{{ c.notes }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="table-empty">No cores recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if user.can_diagnose() %}
+  <div class="panel-body" style="border-top:1px solid var(--line);">
+    <form method="post" action="/histopath/tma/{{ t.id }}/cores/add" class="filters">
+      <div class="field">
+        <label>Position</label>
+        <input type="text" name="core_position" required placeholder="A1">
+      </div>
+      <div class="field grow">
+        <label>Mouse</label>
+        <select name="animal_id">
+          <option value="">(none)</option>
+          {% for a in candidates %}<option value="{{ a.id }}">{{ a.label }} ({{ a.sex }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field grow">
+        <label>Tissue</label>
+        <input type="text" name="tissue">
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn small" type="submit">Add core</button></div>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<div class="panel"><div class="panel-body table-empty">No tissue microarrays yet.</div></div>
+{% endfor %}
+{% endblock %}

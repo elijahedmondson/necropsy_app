@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit mouse ' ~ animal.label if animal else 'Add animal' }}{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+
+<div class="breadcrumb">
+  <a href="/animals">Animals</a>
+  {% if animal %} &rsaquo; <a href="/animals/{{ animal.id }}">{{ animal.label }}</a> &rsaquo; edit
+  {% else %} &rsaquo; new{% endif %}
+</div>
+
+<div class="page-head">
+  <div><h1>{{ 'Edit mouse ' ~ animal.label if animal else 'Add an animal' }}</h1></div>
+</div>
+
+<form method="post" action="/animals/save">
+<input type="hidden" name="animal_id" value="{{ animal.id if animal else '' }}">
+
+<div class="panel">
+  <div class="panel-head"><h2>Identity</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      <div class="field">
+        <label for="mouse_id">Mouse ID</label>
+        <input type="number" id="mouse_id" name="mouse_id" value="{{ animal.mouse_id if animal and animal.mouse_id is not none else '' }}">
+        <div class="hint">Males 1&ndash;1070, females 1101&ndash;2180.</div>
+      </div>
+      <div class="field">
+        <label for="tattoo">Tail tattoo</label>
+        <input type="text" id="tattoo" name="tattoo" value="{{ animal.tattoo if animal else '' }}" placeholder="F24">
+        <div class="hint">As read on the tail.</div>
+      </div>
+      <div class="field">
+        <label for="sex">Sex</label>
+        <select id="sex" name="sex" required>
+          {% for s in protocol.SEXES %}
+          <option value="{{ s }}" {{ 'selected' if animal and animal.sex == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="group_id">Radiation group</label>
+        <select id="group_id" name="group_id">
+          <option value="">(none)</option>
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if animal and animal.group_id == g.id }}>{{ g.code }} &mdash; {{ g.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="cohort_id">Cohort</label>
+        <select id="cohort_id" name="cohort_id">
+          <option value="">(none)</option>
+          {% for c in cohorts %}
+          <option value="{{ c.id }}" {{ 'selected' if animal and animal.cohort_id == c.id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="dob">Date of birth</label>
+        <input type="date" id="dob" name="dob" value="{{ animal.dob if animal and animal.dob else '' }}">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Identification and housing</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      <div class="field">
+        <label for="family">Family</label>
+        <input type="text" id="family" name="family" value="{{ animal.family if animal else '' }}">
+      </div>
+      <div class="field">
+        <label for="generation">Generation</label>
+        <input type="text" id="generation" name="generation" value="{{ animal.generation if animal else '' }}">
+      </div>
+      <div class="field">
+        <label for="coat">Coat</label>
+        <select id="coat" name="coat">
+          <option value="">(not recorded)</option>
+          {% for code, name in coat_colors.items() %}
+          <option value="{{ code }}" {{ 'selected' if animal and animal.coat == code }}>{{ code }} &mdash; {{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ear_notch">Ear notch</label>
+        <select id="ear_notch" name="ear_notch">
+          <option value="">none</option>
+          {% for code, name in ear_notches.items() %}
+          <option value="{{ code }}" {{ 'selected' if animal and animal.ear_notch == code }}>{{ code }} &mdash; {{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="cage_card">Cage card</label>
+        <input type="text" id="cage_card" name="cage_card" value="{{ animal.cage_card if animal else '' }}">
+      </div>
+      <div class="field">
+        <label for="current_room">Room</label>
+        <input type="text" id="current_room" name="current_room" value="{{ animal.current_room if animal else '' }}">
+      </div>
+      <div class="field">
+        <label for="crate">Crate</label>
+        <input type="text" id="crate" name="crate" value="{{ animal.crate if animal else '' }}">
+      </div>
+      <div class="field">
+        <label for="shipping_compartment">Shipping compartment</label>
+        <input type="text" id="shipping_compartment" name="shipping_compartment" value="{{ animal.shipping_compartment if animal else '' }}">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Status and outcome</h2></div>
+  <div class="panel-body">
+    <div class="grid c3">
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          {% for s in protocol.ANIMAL_STATUSES %}
+          <option value="{{ s }}" {{ 'selected' if animal and animal.status == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="death_date">Date of death</label>
+        <input type="date" id="death_date" name="death_date" value="{{ animal.death_date if animal and animal.death_date else '' }}">
+      </div>
+      <div class="field">
+        <label for="death_type">Manner of death</label>
+        <select id="death_type" name="death_type">
+          <option value="">(not applicable)</option>
+          {% for t in protocol.DEATH_TYPES %}
+          <option value="{{ t }}" {{ 'selected' if animal and animal.death_type == t }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="death_notes">Death notes</label>
+      <textarea id="death_notes" name="death_notes" rows="2">{{ animal.death_notes if animal else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="exclusion_reason">Reason for exclusion</label>
+      <input type="text" id="exclusion_reason" name="exclusion_reason" value="{{ animal.exclusion_reason if animal else '' }}">
+      <div class="hint">Fill this in only when the status is "excluded". Excluded animals are left out of the survival exports by default.</div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Subsets</h2></div>
+  <div class="panel-body">
+    <div class="check">
+      <input type="checkbox" id="biobank_satellite" name="biobank_satellite" value="1"
+             {{ 'checked' if animal and animal.biobank_satellite }}>
+      <label for="biobank_satellite">Attachment B biobank satellite
+        <span class="hint">Adds the snap-frozen tissue set and both hindlimbs to this animal's
+          necropsy checklist when the necropsy is started. Ten mice per group.</span>
+      </label>
+    </div>
+    <div class="check">
+      <input type="checkbox" id="echo_subset" name="echo_subset" value="1"
+             {{ 'checked' if animal and animal.echo_subset }}>
+      <label for="echo_subset">Echocardiography subset
+        <span class="hint">Enables serial echo exams, and adds the ventricular free wall
+          sections to the necropsy checklist when the necropsy is started.</span>
+      </label>
+    </div>
+    <div class="field mt">
+      <label for="comments">Comments</label>
+      <textarea id="comments" name="comments" rows="3">{{ animal.comments if animal else '' }}</textarea>
+    </div>
+  </div>
+  <div class="panel-foot">
+    <div class="btn-row">
+      <button class="btn primary" type="submit">Save animal</button>
+      <a class="btn" href="{{ '/animals/' ~ animal.id if animal else '/animals' }}">Cancel</a>
+    </div>
+  </div>
+</div>
+</form>
+
+{% if animal and user.is_admin() %}
+<div class="panel">
+  <div class="panel-head"><h3>Danger zone</h3></div>
+  <div class="panel-body">
+    <p class="small muted">Deleting an animal removes its necropsy, samples, blocks, diagnoses,
+      observations and echo exams. This cannot be undone. To take an animal out of the analysis
+      without losing its record, set the status to "excluded" instead.</p>
+    <form method="post" action="/animals/{{ animal.id }}/delete"
+          onsubmit="return confirm('Delete mouse {{ animal.label }} and every record attached to it? This cannot be undone.');">
+      <button class="btn danger" type="submit">Delete this animal</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

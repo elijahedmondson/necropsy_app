@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Echo &mdash; mouse {{ animal.label }}{% endblock %}
+{% block content %}
+
+<div class="breadcrumb">
+  <a href="/echo">Echocardiography</a> &rsaquo;
+  <a href="/animals/{{ animal.id }}">mouse {{ animal.label }}</a>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>Mouse {{ animal.label }} &mdash; serial echocardiography</h1>
+    <div class="sub">{{ animal.sex }} &middot; {{ animal.group.display if animal.group else 'no group' }}
+      &middot; {{ exams | length }} of {{ timepoints | length }} timepoints recorded</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/animals/{{ animal.id }}">Animal record</a>
+    {% if user.can_edit() %}<a class="btn primary" href="/echo/exam?animal={{ animal.id }}">Add exam</a>{% endif %}
+  </div>
+</div>
+
+{% if not animal.echo_subset %}
+<div class="msg warn">
+  This animal is not in the echocardiography subset. Exams can still be recorded, but it
+  will not appear in the coverage table.
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head"><h2>Timepoints</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Timepoint</th><th>Date</th><th class="num">Age</th><th>Operator</th>
+                 <th>Quality</th><th></th></tr></thead>
+      <tbody>
+        {% for tp in timepoints %}
+        {% set exam = exams | selectattr('timepoint', 'equalto', tp) | first %}
+        <tr>
+          <td><strong>{{ tp }}</strong></td>
+          {% if exam %}
+          <td class="nowrap">{{ exam.exam_date | fmt_date }}</td>
+          <td class="num">
+            {% if animal.dob and exam.exam_date %}{{ (exam.exam_date - animal.dob).days }}{% endif %}
+          </td>
+          <td class="small">{{ exam.operator }}</td>
+          <td class="small">{{ exam.quality }}</td>
+          <td class="right">
+            {% if user.can_edit() %}
+            <a class="btn small" href="/echo/exam?exam={{ exam.id }}">Edit</a>
+            <form method="post" action="/echo/exam/{{ exam.id }}/delete" class="inline-form"
+                  data-confirm="Delete the {{ tp }} exam?">
+              <button class="btn small danger" type="submit">Delete</button>
+            </form>
+            {% endif %}
+          </td>
+          {% else %}
+          <td colspan="4" class="muted small">not recorded</td>
+          <td class="right">
+            {% if user.can_edit() %}
+            <a class="btn small" href="/echo/exam?animal={{ animal.id }}&timepoint={{ tp | urlencode }}">Record</a>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if exams %}
+<div class="panel">
+  <div class="panel-head"><h2>Calculated indices over time</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Index</th>
+          {% for e in exams %}<th class="num">{{ e.timepoint | replace(' (pre-irradiation)', '') | replace(' post-irradiation', '') | replace(' of age (terminal)', '') }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for field, label, unit, highlighted in calculated_fields %}
+        <tr>
+          <td>{% if highlighted %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
+            {% if unit %}<span class="small muted">{{ unit }}</span>{% endif %}</td>
+          {% for e in exams %}<td class="num">{{ e[field] | fmt_number(2) }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Direct measurements over time</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Measurement</th>
+          {% for e in exams %}<th class="num">{{ e.timepoint | replace(' (pre-irradiation)', '') | replace(' post-irradiation', '') | replace(' of age (terminal)', '') }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for group_name, fields in field_groups %}
+        <tr><td colspan="{{ 1 + exams | length }}" style="background:#fafbfc;"><strong class="small">{{ group_name }}</strong></td></tr>
+        {% for field, label, unit in fields %}
+        <tr>
+          <td class="small">{{ label }} {% if unit %}<span class="muted">({{ unit }})</span>{% endif %}</td>
+          {% for e in exams %}<td class="num small">{{ e[field] | fmt_number(2) }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Animals{% endblock %}
+{% block content %}
+
+{% macro qs(overrides) %}
+{%- set merged = {} -%}
+{%- for k, v in params.items() -%}{%- set _ = merged.update({k: v}) -%}{%- endfor -%}
+{%- for k, v in overrides.items() -%}{%- set _ = merged.update({k: v}) -%}{%- endfor -%}
+{%- set parts = [] -%}
+{%- for k, v in merged.items() -%}{%- if v -%}{%- set _ = parts.append(k ~ '=' ~ v) -%}{%- endif -%}{%- endfor -%}
+?{{ parts | join('&') }}
+{%- endmacro %}
+
+<div class="page-head">
+  <div>
+    <h1>Animals</h1>
+    <div class="sub">{{ pager.total | fmt_number }} record{{ '' if pager.total == 1 else 's' }} matching</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/animals/export.csv{{ qs({}) }}">Export CSV</a>
+    {% if user.can_edit() %}<a class="btn primary" href="/animals/new">Add animal</a>{% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/animals" class="filters">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}"
+               placeholder="Mouse ID, tattoo (F24), cage card, family, comment">
+      </div>
+      <div class="field">
+        <label for="sex">Sex</label>
+        <select id="sex" name="sex">
+          <option value="">Any</option>
+          <option value="Female" {{ 'selected' if params.get('sex') == 'Female' }}>Female</option>
+          <option value="Male" {{ 'selected' if params.get('sex') == 'Male' }}>Male</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="group">Group</label>
+        <select id="group" name="group">
+          <option value="">Any</option>
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if params.get('group') == g.id|string }}>{{ g.code }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">Any</option>
+          <option value="on study" {{ 'selected' if params.get('status') == 'on study' }}>On study</option>
+          {% for s in protocol.ANIMAL_STATUSES %}
+          <option value="{{ s }}" {{ 'selected' if params.get('status') == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="subset">Subset</label>
+        <select id="subset" name="satellite" onchange="this.form.submit()">
+          <option value="">Any</option>
+          <option value="1" {{ 'selected' if params.get('satellite') == '1' }}>Biobank satellite</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button class="btn primary" type="submit">Filter</button>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <a class="btn" href="/animals">Clear</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th><a href="/animals{{ qs({'sort': 'id', 'dir': 'desc' if sort_key == 'id' and direction == 'asc' else 'asc', 'page': ''}) }}">Mouse</a></th>
+          <th>Sex</th>
+          <th>Group</th>
+          <th><a href="/animals{{ qs({'sort': 'dob', 'dir': 'desc' if sort_key == 'dob' and direction == 'asc' else 'asc', 'page': ''}) }}">DOB</a></th>
+          <th class="num">Age</th>
+          <th>Cage</th>
+          <th>Coat / ear</th>
+          <th><a href="/animals{{ qs({'sort': 'status', 'dir': 'desc' if sort_key == 'status' and direction == 'asc' else 'asc', 'page': ''}) }}">Status</a></th>
+          <th><a href="/animals{{ qs({'sort': 'death', 'dir': 'desc' if sort_key == 'death' and direction == 'asc' else 'asc', 'page': ''}) }}">Died</a></th>
+          <th>Necropsy</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in animals %}
+        <tr class="{{ 'row-muted' if a.status == 'excluded' }}">
+          <td>
+            <a href="/animals/{{ a.id }}"><strong>{{ a.label }}</strong></a>
+            {% if a.biobank_satellite %}<span class="badge info" title="Attachment B satellite">B</span>{% endif %}
+            {% if a.echo_subset %}<span class="badge info" title="Echocardiography subset">E</span>{% endif %}
+          </td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td class="nowrap">{{ a.dob | fmt_date('%d %b %y') }}</td>
+          <td class="num">
+            {% if a.status == 'alive' %}{{ a.current_age_days or '' }}
+            {% else %}{{ a.age_at_death_days or '' }}{% endif %}
+          </td>
+          <td class="mono">{{ a.cage_card }}</td>
+          <td class="small muted">{{ a.coat }}{% if a.ear_notch %} / {{ a.ear_notch }}{% endif %}</td>
+          <td>
+            {% if a.status == 'alive' %}<span class="badge ok">alive</span>
+            {% elif a.status == 'excluded' %}<span class="badge plain">excluded</span>
+            {% else %}<span class="badge warn">{{ a.status }}</span>{% endif %}
+          </td>
+          <td class="nowrap small">{{ a.death_date | fmt_date('%d %b %y') }}</td>
+          <td>
+            {% if a.necropsy %}
+            <a href="/necropsy/{{ a.id }}"><span class="badge {{ 'ok' if a.necropsy.status != 'in progress' else 'warn' }}">{{ a.necropsy.status }}</span></a>
+            {% elif a.status in ('dead', 'euthanized') %}
+            <a href="/necropsy/{{ a.id }}" class="small">start</a>
+            {% endif %}
+          </td>
+          <td class="right"><a class="small" href="/animals/{{ a.id }}">open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="table-empty">No animals match those filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pager.pages > 1 %}
+  <div class="panel-foot pager">
+    <div>Page {{ pager.page }} of {{ pager.pages }}</div>
+    <div class="links">
+      {% if pager.has_prev %}<a class="btn small" href="/animals{{ qs({'page': pager.page - 1}) }}">Previous</a>{% endif %}
+      {% if pager.has_next %}<a class="btn small" href="/animals{{ qs({'page': pager.page + 1}) }}">Next</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

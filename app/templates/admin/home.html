@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+
+<div class="page-head"><div><h1>Administration</h1></div></div>
+
+<div class="stats">
+  <div class="stat"><div class="label">Animals</div><div class="value">{{ counts.animals | fmt_number }}</div></div>
+  <div class="stat"><div class="label">Groups</div><div class="value">{{ counts.groups }}</div></div>
+  <div class="stat"><div class="label">Cohorts</div><div class="value">{{ counts.cohorts }}</div></div>
+  <div class="stat"><div class="label">Users</div><div class="value">{{ counts.users }}</div></div>
+  <div class="stat"><div class="label">Satellite subset</div><div class="value">{{ counts.satellite }}</div></div>
+  <div class="stat"><div class="label">Echo subset</div><div class="value">{{ counts.echo }}</div></div>
+  <div class="stat"><div class="label">Audit entries</div><div class="value">{{ counts.audit | fmt_number }}</div></div>
+</div>
+
+<div class="grid c2">
+  <div class="panel">
+    <div class="panel-head"><h2>People</h2></div>
+    <div class="panel-body">
+      <p class="small muted">Accounts and roles for everyone at Colorado State University and Frederick.</p>
+      <a class="btn primary" href="/admin/users">Manage users</a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Study structure</h2></div>
+    <div class="panel-body">
+      <p class="small muted">Radiation groups, doses and dose rates, and the shipment cohorts.</p>
+      <a class="btn primary" href="/admin/groups">Groups and cohorts</a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Import animals</h2></div>
+    <div class="panel-body">
+      <p class="small muted">Load or refresh animals from a study spreadsheet. A dry run shows
+        what would change without writing anything.</p>
+      <a class="btn primary" href="/admin/import">Import a workbook</a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Subsets</h2></div>
+    <div class="panel-body">
+      <p class="small muted">The Attachment B biobank satellite animals and the
+        echocardiography cohort.</p>
+      <a class="btn primary" href="/admin/subsets">Assign subsets</a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Audit log</h2></div>
+    <div class="panel-body">
+      <p class="small muted">Every change, who made it and when. Part of the data management plan.</p>
+      <div class="btn-row">
+        <a class="btn primary" href="/admin/audit">View log</a>
+        <a class="btn" href="/admin/audit.csv">Export</a>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Vocabulary</h2></div>
+    <div class="panel-body">
+      <p class="small muted">Diagnosis terms used across the study.</p>
+      <a class="btn primary" href="/histopath/diagnoses">Diagnosis vocabulary</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

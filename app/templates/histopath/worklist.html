@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "macros.html" import pager_bar %}
+{% block title %}Histopathology{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Histopathology</h1>
+    <div class="sub">{{ counts.blocks | fmt_number }} blocks &middot; {{ counts.slides | fmt_number }} slides</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/histopath/diagnoses">Diagnosis vocabulary</a>
+    <a class="btn" href="/histopath/tma">Tissue microarrays</a>
+    <a class="btn" href="/histopath/export/findings.csv">Export findings</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <a href="/histopath?view=pending" class="{{ 'active' if view == 'pending' }}">
+    Awaiting diagnosis ({{ counts.pending }})</a>
+  <a href="/histopath?view=diagnosed" class="{{ 'active' if view == 'diagnosed' }}">
+    Diagnosed ({{ counts.diagnosed }})</a>
+  <a href="/histopath?view=all" class="{{ 'active' if view == 'all' }}">All necropsied</a>
+</div>
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/histopath" class="filters">
+      <input type="hidden" name="view" value="{{ view }}">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}" placeholder="Mouse ID or cage card">
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Search</button></div>
+      <div class="field"><label>&nbsp;</label><a class="btn" href="/histopath?view={{ view }}">Clear</a></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Necropsy</th><th>Status</th>
+            <th>Gross summary</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for a in animals %}
+        <tr>
+          <td><a href="/histopath/{{ a.id }}"><strong>{{ a.label }}</strong></a></td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td class="nowrap">{{ a.necropsy.necropsy_date | fmt_date('%d %b %y') if a.necropsy else '' }}</td>
+          <td><span class="badge {{ 'ok' if a.necropsy and a.necropsy.status in ('complete','reviewed') else 'warn' }}">
+            {{ a.necropsy.status if a.necropsy else '' }}</span></td>
+          <td class="small truncate">{{ a.necropsy.gross_summary if a.necropsy else '' }}</td>
+          <td class="right"><a class="btn small" href="/histopath/{{ a.id }}">Open case</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="table-empty">Nothing here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager_bar(pager, '/histopath', params) }}
+</div>
+{% endblock %}

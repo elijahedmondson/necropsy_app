@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Reports and deliverables</h1>
+    <div class="sub">{{ totals.animals | fmt_number }} animals in analysis &middot;
+      {{ totals.died | fmt_number }} died &middot; {{ totals.diagnosed | fmt_number }} with histopathology</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Required deliverables</h2></div>
+  <div class="panel-body">
+    <div class="grid c2">
+      <div>
+        <h3>Survival</h3>
+        <p class="small muted">One row per animal with <span class="mono">time_days</span> and
+          event columns for overall survival, solid-tumour-free survival and
+          leukemia/lymphoma-free survival. Ready for <span class="mono">survfit</span> in R
+          or <span class="mono">lifelines</span> in Python.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/reports/survival.csv">Survival CSV</a>
+          <a class="btn" href="/reports/survival.csv?include_excluded=1">Including excluded animals</a>
+        </div>
+      </div>
+      <div>
+        <h3>Tumour spectrum</h3>
+        <p class="small muted">Counts and incidence of each diagnosis by group and sex,
+          with the number of animals examined as the denominator.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/reports/spectrum">View on screen</a>
+          <a class="btn" href="/reports/spectrum.csv">Spectrum CSV</a>
+        </div>
+      </div>
+      <div>
+        <h3>Biobanking</h3>
+        <p class="small muted">Every collected sample destined for the NASA HRP Biospecimen
+          and Tissue Sharing Collection, with its animal metadata and storage location.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/reports/btsc_manifest.csv">BTSC manifest</a>
+          <a class="btn" href="/samples/export.csv">All samples</a>
+        </div>
+      </div>
+      <div>
+        <h3>Data management</h3>
+        <p class="small muted">A tidy animal-level file for the Open Science Data Repository,
+          plus the underlying tables.</p>
+        <div class="btn-row">
+          <a class="btn primary" href="/reports/osdr.csv">OSDR animal-level CSV</a>
+          <a class="btn" href="/histopath/export/findings.csv">Histopathology</a>
+          <a class="btn" href="/necropsy/export/findings.csv">Gross findings</a>
+          <a class="btn" href="/echo/export.csv">Echocardiography</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-foot small muted">{{ survival_note }}</div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Data quality</h2>
+    <a class="btn small" href="/reports/qc">See the records</a>
+  </div>
+  <div class="panel-body">
+    <div class="stats" style="margin:0;">
+      <div class="stat {{ 'alert' if qc.dead_without_necropsy }}">
+        <div class="label">Dead, no necropsy</div><div class="value">{{ qc.dead_without_necropsy }}</div></div>
+      <div class="stat {{ 'alert' if qc.necropsy_in_progress }}">
+        <div class="label">Necropsies open</div><div class="value">{{ qc.necropsy_in_progress }}</div></div>
+      <div class="stat {{ 'alert' if qc.necropsy_without_diagnosis }}">
+        <div class="label">Awaiting histopathology</div><div class="value">{{ qc.necropsy_without_diagnosis }}</div></div>
+      <div class="stat {{ 'alert' if qc.lung_check_outstanding }}">
+        <div class="label">Lung checks outstanding</div><div class="value">{{ qc.lung_check_outstanding }}</div>
+        <div class="meta">solid tumour mice</div></div>
+      <div class="stat {{ 'danger' if qc.missing_death_date }}">
+        <div class="label">Missing date of death</div><div class="value">{{ qc.missing_death_date }}</div></div>
+      <div class="stat {{ 'danger' if qc.missing_dob }}">
+        <div class="label">Missing date of birth</div><div class="value">{{ qc.missing_dob }}</div></div>
+      <div class="stat {{ 'alert' if qc.required_not_collected }}">
+        <div class="label">Required samples missed</div><div class="value">{{ qc.required_not_collected }}</div></div>
+      <div class="stat {{ 'alert' if qc.samples_unlocated }}">
+        <div class="label">Samples unlocated</div><div class="value">{{ qc.samples_unlocated }}</div></div>
+      <div class="stat {{ 'alert' if qc.no_mouse_id }}">
+        <div class="label">Animals with no ID</div><div class="value">{{ qc.no_mouse_id }}</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Summary by group and sex</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Group</th><th>Sex</th><th class="num">n</th><th class="num">Alive</th>
+          <th class="num">Died</th><th class="num">Necropsied</th><th class="num">Read</th>
+          <th class="num">Median age at death</th>
+          <th class="num">Solid tumour</th><th class="num">Leuk/lymph</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.code }}</strong></td>
+          <td>{{ r.sex }}</td>
+          <td class="num">{{ r.n }}</td>
+          <td class="num">{{ r.alive }}</td>
+          <td class="num">{{ r.died }}</td>
+          <td class="num">{{ r.necropsied }}</td>
+          <td class="num">{{ r.read }}</td>
+          <td class="num">{{ r.median_age or '' }}</td>
+          <td class="num">{{ r.solid }}{% if r.solid_pct is not none %}
+            <span class="small muted">{{ r.solid_pct }}%</span>{% endif %}</td>
+          <td class="num">{{ r.leuk }}{% if r.leuk_pct is not none %}
+            <span class="small muted">{{ r.leuk_pct }}%</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="table-empty">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-foot small muted">
+    Tumour percentages use the number of animals with histopathology read as the
+    denominator, not the number enrolled, so they will move as cases are signed out.
+    Excluded animals are left out of this table.
+  </div>
+</div>
+
+<div class="note">
+  <strong>One assumption to confirm.</strong> {{ gonad_note }}
+</div>
+{% endblock %}

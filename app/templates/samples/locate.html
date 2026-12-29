@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Assign locations{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/samples">Samples</a> &rsaquo; assign locations</div>
+
+<div class="page-head">
+  <div>
+    <h1>Assign freezer locations</h1>
+    <div class="sub">Samples collected at the bench and not yet placed in a box</div>
+  </div>
+  <a class="btn" href="/samples">Back to inventory</a>
+</div>
+
+<div class="note">
+  <strong>How this works.</strong> Tick the samples you are putting away, name the freezer and
+  box, and choose automatic positions to fill the box in reading order (A1, A2, A3 &hellip;),
+  skipping any position already used in that box. Choose manual if you want to type each
+  position yourself.
+</div>
+
+<form method="post" action="/samples/locate">
+<div class="panel">
+  <div class="panel-head"><h2>Destination</h2></div>
+  <div class="panel-body">
+    <div class="grid c4">
+      <div class="field">
+        <label for="freezer">Freezer</label>
+        <input type="text" id="freezer" name="freezer" list="freezers" required
+               placeholder="-80 #2">
+        <datalist id="freezers">
+          {% for f in existing_freezers %}<option value="{{ f }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="box">Box</label>
+        <input type="text" id="box" name="box" list="boxes" required placeholder="box label">
+        <datalist id="boxes">
+          {% for b in existing_boxes %}<option value="{{ b }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="field">
+        <label for="mode">Positions</label>
+        <select id="mode" name="mode">
+          <option value="auto">Automatic, in reading order</option>
+          <option value="manual">Manual, typed per sample</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="box_rows">Box size</label>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="number" id="box_rows" name="box_rows" value="9" min="1" max="26" style="width:70px;">
+          <span class="muted">&times;</span>
+          <input type="number" name="box_columns" value="9" min="1" max="30" style="width:70px;">
+        </div>
+        <div class="hint">Rows &times; columns.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Samples</h2>
+    <span class="small muted">{{ samples | length }} shown{% if samples | length == 200 %} (first 200){% endif %}</span>
+  </div>
+  <div class="panel-body tight table-scroll">
+    <table id="locate-table">
+      <thead>
+        <tr>
+          <th style="width:34px;"><input type="checkbox" data-check-all="#locate-table tbody" checked></th>
+          <th>Mouse</th><th>Tissue</th><th>Type</th><th>Preservation</th>
+          <th>Collected</th><th style="width:120px;">Position</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in samples %}
+        <tr>
+          <td><input type="checkbox" name="sample_ids" value="{{ s.id }}" checked></td>
+          <td><a href="/animals/{{ s.animal_id }}">{{ s.animal.label if s.animal else '' }}</a></td>
+          <td>{{ s.tissue }}</td>
+          <td class="small">{{ s.sample_type }}</td>
+          <td class="small muted">{{ s.preservation }}</td>
+          <td class="small nowrap">{{ s.collected_on | fmt_date('%d %b %y') }}</td>
+          <td><input type="text" name="position_{{ s.id }}" value="{{ s.position }}" placeholder="A1"></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="table-empty">
+          Nothing is waiting for a location. Every collected sample has been placed.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if samples %}
+  <div class="panel-foot">
+    <button class="btn primary" type="submit">Place the selected samples</button>
+  </div>
+  {% endif %}
+</div>
+</form>
+{% endblock %}

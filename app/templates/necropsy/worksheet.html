@@ -1,0 +1,259 @@
+{#- A standalone print form. No navigation, no shared layout: this is paper. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Necropsy worksheet{% if animal %} &mdash; mouse {{ animal.label }}{% endif %}</title>
+<style>
+  @page { size: letter portrait; margin: 12mm 11mm; }
+  * { box-sizing: border-box; }
+  body {
+    font: 10pt/1.3 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #000; margin: 0; padding: 14px;
+  }
+  h1 { font-size: 15pt; margin: 0; letter-spacing: -.01em; }
+  h2 {
+    font-size: 8.5pt; text-transform: uppercase; letter-spacing: .08em;
+    margin: 11px 0 5px; padding-bottom: 2px; border-bottom: 1.5px solid #000;
+  }
+  .sheet-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    border-bottom: 2.5px solid #000; padding-bottom: 7px; gap: 16px;
+  }
+  .mouse-no { font-size: 26pt; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .mouse-no small { display: block; font-size: 8pt; font-weight: 400; letter-spacing: .06em;
+                    text-transform: uppercase; margin-bottom: 2px; }
+  .ident { font-size: 9pt; }
+  .ident table { border-collapse: collapse; }
+  .ident td { padding: 1px 0; }
+  .ident td:first-child { color: #444; padding-right: 10px; }
+  .study { text-align: right; font-size: 8pt; color: #444; line-height: 1.4; }
+
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .col { flex: 1; min-width: 210px; }
+
+  .fill { border-bottom: 1px solid #555; display: inline-block; min-width: 42px; }
+  .fill.w { min-width: 100px; }
+  .fill.wide { min-width: 100%; }
+  .boxes { display: flex; gap: 5px; align-items: center; }
+  .box { width: 13px; height: 13px; border: 1.2px solid #000; display: inline-block;
+         flex-shrink: 0; }
+  .lines div { border-bottom: 1px solid #999; height: 17px; }
+
+  table.grid { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  table.grid th, table.grid td { border: 1px solid #000; padding: 3px 4px; text-align: left;
+                                 vertical-align: top; }
+  table.grid th { background: #eee; font-size: 7.5pt; text-transform: uppercase;
+                  letter-spacing: .05em; }
+  table.grid td.tick { width: 15px; text-align: center; }
+  table.grid tr.blank td { height: 19px; }
+
+  .organs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px 14px; }
+  .organ-sys { grid-column: 1 / -1; font-size: 7.5pt; font-weight: 700;
+               text-transform: uppercase; letter-spacing: .06em; color: #444;
+               margin-top: 5px; border-bottom: 1px solid #bbb; }
+  .organ { display: flex; gap: 6px; align-items: center; font-size: 8.5pt; padding: 1px 0; }
+
+  .samples { font-size: 8pt; }
+  .samples .set { font-weight: 700; font-size: 7.5pt; text-transform: uppercase;
+                  letter-spacing: .05em; margin: 6px 0 2px; color: #444; }
+  .samples .item { display: flex; gap: 6px; align-items: flex-start; padding: 1px 0;
+                   break-inside: avoid; }
+  .samples .item .tissue { flex: 1; }
+  .samples .item .pres { color: #555; font-size: 7.5pt; white-space: nowrap; }
+
+  .note { font-size: 8pt; color: #333; background: #f3f3f3; border-left: 3px solid #999;
+          padding: 5px 8px; margin: 6px 0; }
+  .foot { margin-top: 12px; padding-top: 6px; border-top: 1.5px solid #000;
+          display: flex; gap: 20px; font-size: 8.5pt; }
+  .foot > div { flex: 1; }
+  .pagebreak { break-before: page; }
+  .noprint { margin-bottom: 14px; }
+  @media print { .noprint { display: none !important; } body { padding: 0; } }
+</style>
+</head>
+<body>
+
+<div class="noprint">
+  <button onclick="window.print()" style="padding:7px 14px;font:inherit;cursor:pointer;">
+    Print this worksheet</button>
+  <span style="font-size:9pt;color:#555;margin-left:10px;">
+    Two pages. Set your browser to print background graphics off; scale 100%.</span>
+</div>
+
+<div class="sheet-head">
+  <div class="mouse-no">
+    <small>Mouse</small>
+    {{ animal.label if animal else "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" | safe }}
+  </div>
+  <div class="ident">
+    <table>
+      <tr><td>Sex</td><td><strong>{{ animal.sex if animal else sex }}</strong></td></tr>
+      <tr><td>Group</td><td><strong>{{ animal.group.code if animal and animal.group else "" }}</strong></td></tr>
+      <tr><td>Date of birth</td><td>{{ animal.dob | fmt_date if animal else "" }}</td></tr>
+      <tr><td>Cage card</td><td>{{ animal.cage_card if animal else "" }}</td></tr>
+      <tr><td>Coat / ear</td><td>{{ (animal.coat ~ (" / " ~ animal.ear_notch if animal.ear_notch else "")) if animal else "" }}</td></tr>
+    </table>
+  </div>
+  <div class="ident">
+    <table>
+      <tr><td>Date of death</td><td>{{ animal.death_date | fmt_date if animal and animal.death_date else "____________" }}</td></tr>
+      <tr><td>Age at death</td><td>{{ animal.age_at_death_days ~ " d" if animal and animal.age_at_death_days else "__________" }}</td></tr>
+      <tr><td>Manner</td><td>{{ animal.death_type if animal else "____________" }}</td></tr>
+      <tr><td>Necropsy date</td><td><span class="fill w"></span></td></tr>
+      <tr><td>Prosector</td><td><span class="fill w"></span></td></tr>
+    </table>
+  </div>
+  <div class="study">
+    <strong>{{ study_short }}</strong><br>
+    Necropsy worksheet<br>
+    {% if animal and animal.biobank_satellite %}<strong>SATELLITE &mdash; Attachment B</strong><br>{% endif %}
+    {% if animal and animal.echo_subset %}<strong>ECHO SUBSET</strong><br>{% endif %}
+    printed {{ today() | fmt_date }}
+  </div>
+</div>
+
+{% if animal and animal.biobank_satellite %}
+<div class="note"><strong>Attachment B satellite animal.</strong> The frozen tissue set and
+both hindlimbs are required in addition to the standard collection. If a tumour affects a
+paired organ, snap freeze the normal side.</div>
+{% endif %}
+
+<div class="row">
+  <div class="col">
+    <h2>Condition</h2>
+    <div style="font-size:9pt;line-height:1.9;">
+      Body weight <span class="fill"></span> g &nbsp;&nbsp;
+      Body condition (1&ndash;5) <span class="fill" style="min-width:30px"></span><br>
+      Time found / euthanized <span class="fill"></span> &nbsp;
+      Necropsy start <span class="fill"></span><br>
+      Euthanasia method <span class="fill w"></span><br>
+      Autolysis:
+      <span class="boxes" style="display:inline-flex">
+        <span class="box"></span> none <span class="box"></span> mild
+        <span class="box"></span> moderate <span class="box"></span> marked
+      </span>
+    </div>
+  </div>
+  <div class="col">
+    <h2>Protocol steps</h2>
+    <div style="font-size:8.5pt;line-height:1.75;">
+      <span class="box"></span> Tail snip taken &nbsp;
+      <span class="box"></span> Lungs infused (1.5&ndash;2 mL)<br>
+      <span class="box"></span> GI infused (1 mL total) &nbsp;
+      <span class="box"></span> Head into Formical-4<br>
+      <span class="box"></span> Lymphoma/leukemia suspected &nbsp;
+      <span class="box"></span> Blood smear made<br>
+      <span class="box"></span> Brain sectioned (5 coronal) &nbsp;
+      <span class="box"></span> Carcass to freezer
+    </div>
+  </div>
+</div>
+
+<h2>External examination</h2>
+<div style="font-size:8.5pt;margin-bottom:3px;">
+  <span class="box"></span> Unremarkable &mdash; otherwise describe (eyes, ears, mouth, feet,
+  genitalia, coat dorsal and ventral)
+</div>
+<div class="lines"><div></div><div></div></div>
+
+<h2>Organ examination &mdash; tick only what is grossly abnormal</h2>
+<div class="organs">
+  {% for system, organs in organ_groups.items() %}
+  <div class="organ-sys">{{ system }}</div>
+  {% for organ in organs %}
+  <div class="organ"><span class="box"></span> {{ organ }}</div>
+  {% endfor %}
+  {% endfor %}
+</div>
+
+<h2>Gross findings</h2>
+<table class="grid">
+  <thead>
+    <tr><th style="width:21%">Organ</th><th style="width:19%">Finding</th>
+        <th style="width:9%">L&times;W&times;H mm</th><th style="width:7%">No.</th>
+        <th style="width:13%">Colour / consistency</th><th>Description</th>
+        <th style="width:5%">Neo?</th><th style="width:5%">Photo</th></tr>
+  </thead>
+  <tbody>
+    {% for _ in range(7) %}<tr class="blank"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<div class="foot">
+  <div>Prosector <span class="fill wide"></span></div>
+  <div>Date <span class="fill wide"></span></div>
+  <div>Entered by <span class="fill wide"></span></div>
+  <div>Date entered <span class="fill wide"></span></div>
+</div>
+
+<div class="pagebreak"></div>
+
+<div class="sheet-head" style="padding-bottom:5px;">
+  <div class="mouse-no" style="font-size:18pt;">
+    <small>Mouse</small>{{ animal.label if animal else "" }}
+  </div>
+  <div class="study"><strong>{{ study_short }}</strong><br>Sample collection &mdash; page 2</div>
+</div>
+
+<h2>Samples &mdash; tick as collected</h2>
+<div class="note">{{ cassette_note }}
+  Cassette labels: front and right side the mouse number and cassette number
+  ({{ animal.label if animal else "000" }}-1, -2, -3 &hellip;); left side the study and date.</div>
+
+<div class="row samples">
+  {% for set_name, items in sample_groups.items() %}
+  <div class="col">
+    <div class="set">{{ set_name }}</div>
+    {% for s in items %}
+    <div class="item">
+      <span class="box"></span>
+      <span class="tissue">{{ s.tissue }}</span>
+      <span class="pres">{{ s.preservation | replace("NBF (10% neutral buffered formalin)", "NBF")
+                                            | replace("Formical-4 (decalcification)", "Formical")
+                                            | replace("snap frozen (LN2)", "LN2")
+                                            | replace("cryopreservation media", "cryo") }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Lesion-driven samples &mdash; only if the lesion is present</h2>
+<div class="row samples">
+  {% for block in conditional_samples %}
+  <div class="col">
+    <div class="set">{{ block.trigger }}</div>
+    {% for s in block.samples %}
+    <div class="item"><span class="box"></span>
+      <span class="tissue">{{ s.tissue }}</span></div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+{% if animal and animal.echo_subset %}
+<h2>Heart &mdash; cardiovascular option</h2>
+<div style="font-size:9pt;line-height:2;">
+  Heart weight <span class="fill"></span> mg &nbsp;
+  LV mass <span class="fill"></span> mg &nbsp;
+  RV mass <span class="fill"></span> mg<br>
+  <span class="box"></span> Free wall sections collected in transverse and longitudinal
+  orientation
+</div>
+{% endif %}
+
+<h2>Gross diagnosis summary</h2>
+<div class="lines"><div></div><div></div><div></div></div>
+
+<h2>Notes</h2>
+<div class="lines"><div></div><div></div><div></div><div></div></div>
+
+<div class="foot">
+  <div>Cassettes used <span class="fill"></span></div>
+  <div>Trimmed <span class="fill w"></span></div>
+  <div>Submitted to VTH <span class="fill w"></span></div>
+</div>
+
+</body>
+</html>

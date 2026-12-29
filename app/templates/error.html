@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block wrapclass %}wrap-narrow{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-body" style="text-align:center; padding:48px 24px;">
+    <div style="font-size:40px; font-weight:650; color:var(--ink-4); letter-spacing:-.03em;">{{ code }}</div>
+    <p style="font-size:15px; margin:10px 0 22px;">{{ message }}</p>
+    <a class="btn" href="/">Back to the dashboard</a>
+  </div>
+</div>
+{% endblock %}

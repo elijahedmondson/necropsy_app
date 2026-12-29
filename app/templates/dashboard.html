@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Study dashboard</h1>
+    <div class="sub">{{ study_name }} &middot; HS/Npt outbred mice followed to {{ endpoint_age }} days of age</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/monitoring/observe">Record observation</a>
+    <a class="btn primary" href="/monitoring/death">Record death</a>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">On study</div>
+    <div class="value">{{ alive | fmt_number }}</div>
+    <div class="meta">{{ by_sex.get('Female', 0) }} female &middot; {{ by_sex.get('Male', 0) }} male</div>
+  </div>
+  <div class="stat">
+    <div class="label">Died or euthanized</div>
+    <div class="value">{{ died | fmt_number }}</div>
+    <div class="meta">of {{ total | fmt_number }} enrolled</div>
+  </div>
+  <div class="stat {{ 'alert' if awaiting_necropsy }}">
+    <div class="label">Awaiting necropsy</div>
+    <div class="value"><a href="/necropsy">{{ awaiting_necropsy | fmt_number }}</a></div>
+    <div class="meta">dead with no necropsy record</div>
+  </div>
+  <div class="stat">
+    <div class="label">Necropsies recorded</div>
+    <div class="value">{{ total_necropsies | fmt_number }}</div>
+    <div class="meta">{{ necropsy_counts.get('in progress', 0) }} still in progress</div>
+  </div>
+  <div class="stat {{ 'alert' if at_endpoint }}">
+    <div class="label">At {{ endpoint_age }} days</div>
+    <div class="value">{{ at_endpoint | fmt_number }}</div>
+    <div class="meta">{{ approaching }} within {{ horizon_days }} days</div>
+  </div>
+  <div class="stat">
+    <div class="label">Cases diagnosed</div>
+    <div class="value">{{ animals_with_diagnosis | fmt_number }}</div>
+    <div class="meta">{{ awaiting_histopath }} awaiting histopathology</div>
+  </div>
+  <div class="stat {{ 'alert' if samples_unlocated }}">
+    <div class="label">Samples to locate</div>
+    <div class="value"><a href="/samples/locate">{{ samples_unlocated | fmt_number }}</a></div>
+    <div class="meta">{{ samples_collected | fmt_number }} collected in total</div>
+  </div>
+  <div class="stat">
+    <div class="label">Excluded</div>
+    <div class="value">{{ excluded | fmt_number }}</div>
+    <div class="meta">removed from analysis</div>
+  </div>
+</div>
+
+<div class="split">
+  <div>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Enrollment by group</h2>
+        <a class="btn small" href="/reports">Full report</a>
+      </div>
+      <div class="panel-body tight table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th><th>Facility</th>
+              <th class="num">Female</th><th class="num">Male</th>
+              <th class="num">Total</th><th class="num">Alive</th><th class="num">Died</th>
+              <th style="width:110px;">Progress</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for g in group_list %}
+            <tr>
+              <td><strong>{{ g.code }}</strong><div class="small muted">{{ g.label }}</div></td>
+              <td class="small muted">{{ g.facility }}</td>
+              <td class="num">{{ g.female }}</td>
+              <td class="num">{{ g.male }}</td>
+              <td class="num">{{ g.total }}</td>
+              <td class="num">{{ g.alive }}</td>
+              <td class="num">{{ g.died }}</td>
+              <td>
+                {% if g.total %}
+                <div class="progress"><span style="width: {{ (g.died / g.total * 100) | round(1) }}%"></span></div>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="table-empty">
+              No animals yet. An administrator can load the study spreadsheet from
+              <a href="/admin/import">Admin &rsaquo; Import</a>.
+            </td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="panel-head"><h3>Approaching the endpoint</h3></div>
+      <div class="panel-body tight">
+        {% if due_animals %}
+        <table>
+          <tbody>
+            {% for a in due_animals %}
+            <tr>
+              <td><a href="/animals/{{ a.id }}">{{ a.label }}</a>
+                  <span class="small muted">{{ a.sex[0] }}</span></td>
+              <td class="num">{{ a.current_age_days }} d</td>
+              <td class="right">
+                {% if a.current_age_days and a.current_age_days >= endpoint_age %}
+                <span class="badge warn">due</span>
+                {% else %}
+                <span class="badge plain">{{ endpoint_age - a.current_age_days }} d</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="table-empty small">Nothing within {{ horizon_days }} days of the endpoint.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Recent necropsies</h3></div>
+      <div class="panel-body tight">
+        {% if recent_necropsies %}
+        <table>
+          <tbody>
+            {% for n in recent_necropsies %}
+            <tr>
+              <td><a href="/necropsy/{{ n.animal_id }}">{{ n.animal.label if n.animal else n.animal_id }}</a></td>
+              <td class="small muted">{{ n.necropsy_date | fmt_date }}</td>
+              <td class="right">
+                <span class="badge {{ 'ok' if n.status in ('complete','reviewed') else 'plain' }}">{{ n.status }}</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="table-empty small">No necropsies recorded yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

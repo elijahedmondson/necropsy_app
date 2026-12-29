@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Necropsy worklist{% endblock %}
+{% block content %}
+{% from "macros.html" import pager_bar %}
+
+<div class="page-head">
+  <div>
+    <h1>Necropsy</h1>
+    <div class="sub">
+      {{ counts.get('in progress', 0) }} in progress &middot;
+      {{ counts.get('complete', 0) }} complete &middot;
+      {{ counts.get('reviewed', 0) }} reviewed
+    </div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/necropsy/worksheet/blank?sex=Female" target="_blank">Blank worksheet (F)</a>
+    <a class="btn" href="/necropsy/worksheet/blank?sex=Male" target="_blank">Blank worksheet (M)</a>
+    <a class="btn" href="/necropsy/export/findings.csv">Export gross findings</a>
+  </div>
+</div>
+
+{% if awaiting %}
+<div class="panel">
+  <div class="panel-head">
+    <h2>Awaiting necropsy</h2>
+    <span class="badge warn">{{ awaiting | length }}</span>
+  </div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Died</th><th>Manner</th><th>Age</th><th></th></tr></thead>
+      <tbody>
+        {% for a in awaiting %}
+        <tr>
+          <td><a href="/animals/{{ a.id }}"><strong>{{ a.label }}</strong></a>
+            {% if a.biobank_satellite %}<span class="badge info" title="Attachment B satellite">B</span>{% endif %}</td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td class="nowrap">{{ a.death_date | fmt_date('%d %b %y') }}</td>
+          <td class="small">{{ a.death_type }}</td>
+          <td class="num">{{ a.age_at_death_days or '' }}</td>
+          <td class="right">
+            <a class="btn small" href="/necropsy/{{ a.id }}/worksheet" target="_blank">Worksheet</a>
+            {% if user.can_edit() %}
+            <form method="post" action="/necropsy/start" class="inline-form">
+              <input type="hidden" name="animal_id" value="{{ a.id }}">
+              <button class="btn small primary" type="submit">Start</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if decal_due %}
+<div class="panel">
+  <div class="panel-head">
+    <h2>Heads ready to come out of Formical-4</h2>
+    <span class="badge warn">{{ decal_due | length }}</span>
+  </div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>Mouse</th><th>In since</th><th>Days</th><th></th></tr></thead>
+      <tbody>
+        {% for n in decal_due %}
+        <tr>
+          <td><a href="/necropsy/{{ n.animal_id }}">{{ n.animal.label if n.animal else n.animal_id }}</a></td>
+          <td>{{ n.head_decal_start | fmt_date }}</td>
+          <td class="num">{{ (today() - n.head_decal_start).days }}</td>
+          <td class="right"><a class="btn small" href="/necropsy/{{ n.animal_id }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-foot small muted">
+    The protocol decalcifies the head for 48 hours. Record the date it came out on the necropsy form.
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/necropsy" class="filters">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}"
+               placeholder="Mouse ID, prosector, cage card">
+      </div>
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <option value="">Any</option>
+          {% for s in statuses %}
+          <option value="{{ s }}" {{ 'selected' if params.get('status') == s }}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Filter</button></div>
+      <div class="field"><label>&nbsp;</label><a class="btn" href="/necropsy">Clear</a></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Date</th><th>Prosector</th>
+            <th class="num">Cassettes</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for n in necropsies %}
+        <tr>
+          <td><a href="/necropsy/{{ n.animal_id }}"><strong>{{ n.animal.label if n.animal else n.animal_id }}</strong></a></td>
+          <td>{{ n.animal.sex if n.animal else '' }}</td>
+          <td>{{ n.animal.group.code if n.animal and n.animal.group else '' }}</td>
+          <td class="nowrap">{{ n.necropsy_date | fmt_date('%d %b %y') }}</td>
+          <td class="small">{{ n.prosector }}</td>
+          <td class="num">{{ n.cassette_count }}</td>
+          <td><span class="badge {{ 'ok' if n.status in ('complete','reviewed') else 'warn' }}">{{ n.status }}</span></td>
+          <td class="right"><a class="small" href="/necropsy/{{ n.animal_id }}">open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="table-empty">No necropsies match those filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager_bar(pager, '/necropsy', params) }}
+</div>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Monitoring{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Daily monitoring</h1>
+    <div class="sub">{{ observations_today }} observation{{ '' if observations_today == 1 else 's' }} recorded today</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/monitoring/export.csv">Export CSV</a>
+    {% if user.can_edit() %}
+    <a class="btn" href="/monitoring/observe">Record observation</a>
+    <a class="btn primary" href="/monitoring/death">Record death</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="split">
+  <div>
+    {% if deaths_awaiting %}
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Deaths awaiting necropsy</h2>
+        <span class="badge warn">{{ deaths_awaiting | length }}</span>
+      </div>
+      <div class="panel-body tight table-scroll">
+        <table>
+          <thead><tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Died</th><th>Manner</th><th></th></tr></thead>
+          <tbody>
+            {% for a in deaths_awaiting %}
+            <tr>
+              <td><a href="/animals/{{ a.id }}"><strong>{{ a.label }}</strong></a></td>
+              <td>{{ a.sex }}</td>
+              <td>{{ a.group.code if a.group else '' }}</td>
+              <td class="nowrap">{{ a.death_date | fmt_date('%d %b %y') }}</td>
+              <td class="small">{{ a.death_type }}</td>
+              <td class="right">
+                {% if user.can_edit() %}
+                <form method="post" action="/necropsy/start" class="inline-form">
+                  <input type="hidden" name="animal_id" value="{{ a.id }}">
+                  <button class="btn small primary" type="submit">Start necropsy</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <div class="panel-head"><h2>Recent observations</h2></div>
+      <div class="panel-body tight table-scroll">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Mouse</th><th>Weight</th><th>BC</th><th>Findings</th><th>Action</th><th>Observer</th></tr>
+          </thead>
+          <tbody>
+            {% for o in recent %}
+            <tr>
+              <td class="nowrap">{{ o.observed_on | fmt_date('%d %b %y') }}</td>
+              <td><a href="/animals/{{ o.animal_id }}">{{ o.animal.label if o.animal else o.animal_id }}</a></td>
+              <td class="num">{{ o.body_weight_g | fmt_number(1) }}</td>
+              <td class="num">{{ o.body_condition_score or '' }}</td>
+              <td>
+                {{ o.findings }}
+                {% if o.palpable_mass %}
+                <span class="badge warn">mass{% if o.mass_location %} &mdash; {{ o.mass_location }}{% endif %}{% if o.mass_size_mm %}, {{ o.mass_size_mm }} mm{% endif %}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if o.action == 'euthanize' %}<span class="badge danger">euthanize</span>
+                {% elif o.action and o.action != 'none' %}<span class="badge warn">{{ o.action }}</span>
+                {% endif %}
+              </td>
+              <td class="small muted">{{ o.observer }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="table-empty">No observations recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    {% if flagged %}
+    <div class="panel">
+      <div class="panel-head"><h3>Flagged for follow-up</h3></div>
+      <div class="panel-body tight">
+        <table>
+          <tbody>
+            {% for o in flagged %}
+            <tr>
+              <td><a href="/animals/{{ o.animal_id }}">{{ o.animal.label }}</a>
+                <div class="small muted">{{ o.findings | truncate(60) }}</div></td>
+              <td class="right">
+                <span class="badge {{ 'danger' if o.action == 'euthanize' else 'warn' }}">{{ o.action }}</span>
+                <div class="small muted">{{ o.observed_on | fmt_date('%d %b') }}</div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Approaching {{ endpoint_age }} days</h3>
+        <span class="badge plain">{{ endpoint_due | length }}</span>
+      </div>
+      <div class="panel-body tight">
+        {% if endpoint_due %}
+        <table>
+          <tbody>
+            {% for a in endpoint_due %}
+            <tr>
+              <td><a href="/animals/{{ a.id }}">{{ a.label }}</a>
+                <span class="small muted">{{ a.sex[0] }} {{ a.group.code if a.group else '' }}</span></td>
+              <td class="num">{{ a.current_age_days }} d</td>
+              <td class="right">
+                {% if a.current_age_days >= endpoint_age %}
+                <span class="badge warn">due</span>
+                {% else %}
+                <span class="small muted">{{ endpoint_age - a.current_age_days }} d</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="table-empty small">Nothing due within 60 days.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

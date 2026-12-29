@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Echocardiography{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Echocardiography</h1>
+    <div class="sub">{{ subset | length }} animals enrolled &middot; {{ total_exams }} exams recorded
+      &middot; target {{ target }} per sex per group</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/echo/export.csv">Export CSV</a>
+    {% if user.can_edit() %}<a class="btn primary" href="/echo/exam">New exam</a>{% endif %}
+  </div>
+</div>
+
+<div class="note">
+  Exams follow the protocol timeline: baseline before irradiation, then 100, 200 and
+  400 days after, and a terminal exam at 800 days of age. Calculated indices are
+  derived on save from the direct measurements. RV ejection fraction is a
+  geometry-dependent estimate; RV fractional shortening and the tricuspid E/A ratio
+  are the more defensible right-heart measures.
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h2>Coverage by group and sex</h2></div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Group</th><th>Sex</th><th class="num">Enrolled</th>
+          {% for tp in timepoints %}<th class="num">{{ tp | replace(' (pre-irradiation)', '') | replace(' post-irradiation', '') | replace(' of age (terminal)', '') }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in coverage_rows %}
+        <tr>
+          <td><strong>{{ row.group.code if row.group else '(none)' }}</strong></td>
+          <td>{{ row.sex }}</td>
+          <td class="num">
+            {{ row.counts.enrolled }}
+            {% if row.counts.enrolled < row.target %}
+            <span class="badge warn">{{ row.target - row.counts.enrolled }} short</span>
+            {% endif %}
+          </td>
+          {% for tp in timepoints %}
+          <td class="num">{{ row.counts.get(tp, 0) }}</td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ 3 + timepoints | length }}" class="table-empty">
+          No animals are enrolled in the echocardiography subset yet. Add some below.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if user.can_edit() %}
+<div class="panel">
+  <div class="panel-head"><h2>Enrol animals</h2></div>
+  <div class="panel-body">
+    <form method="post" action="/echo/enroll">
+      <div class="field">
+        <label for="mouse_ids">Mouse IDs</label>
+        <textarea id="mouse_ids" name="mouse_ids" rows="2"
+                  placeholder="1 2 3 1101 1102, or comma separated"></textarea>
+        <div class="hint">Enrolling an animal enables its serial exams. The ventricular
+          free wall sections and frozen left ventricle appear on its necropsy checklist
+          when that necropsy is started; for a necropsy already open, use "Add missing
+          protocol samples" on the bench form.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" type="submit" name="action" value="add">Add to the subset</button>
+        <button class="btn" type="submit" name="action" value="remove">Remove from the subset</button>
+        <a class="btn" href="/admin/subsets">Assign automatically</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Enrolled animals</h2>
+    <form method="get" action="/echo" class="filters">
+      <div class="field">
+        <select name="group" onchange="this.form.submit()">
+          <option value="">All groups</option>
+          {% for g in groups %}
+          <option value="{{ g.id }}" {{ 'selected' if params.get('group') == g.id|string }}>{{ g.code }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead>
+        <tr><th>Mouse</th><th>Sex</th><th>Group</th><th>Status</th>
+            <th class="num">Exams</th><th>Timepoints done</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for a in subset %}
+        {% set done = a.echo_exams | map(attribute='timepoint') | list %}
+        <tr>
+          <td><a href="/echo/animal/{{ a.id }}"><strong>{{ a.label }}</strong></a></td>
+          <td>{{ a.sex }}</td>
+          <td>{{ a.group.code if a.group else '' }}</td>
+          <td>{% if a.status == 'alive' %}<span class="badge ok">alive</span>
+              {% else %}<span class="badge warn">{{ a.status }}</span>{% endif %}</td>
+          <td class="num">{{ done | length }}</td>
+          <td class="small muted">{{ done | join(', ') | replace(' (pre-irradiation)', '') | replace(' post-irradiation', '') }}</td>
+          <td class="right">
+            {% if user.can_edit() and a.status == 'alive' %}
+            <a class="btn small" href="/echo/exam?animal={{ a.id }}">Add exam</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="table-empty">No animals enrolled.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

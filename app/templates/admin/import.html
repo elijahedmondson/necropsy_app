@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Import animals{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/admin">Administration</a> &rsaquo; import</div>
+<div class="page-head"><div><h1>Import animals</h1>
+  <div class="sub">Load or refresh animals from a study spreadsheet</div></div></div>
+
+{% if report %}
+<div class="panel">
+  <div class="panel-head">
+    <h2>{{ 'Dry run result' if dry_run else 'Import complete' }}</h2>
+    <span class="badge {{ 'warn' if dry_run else 'ok' }}">{{ 'nothing was written' if dry_run else 'saved' }}</span>
+  </div>
+  <div class="panel-body">
+    <div class="stats" style="margin-bottom:14px;">
+      <div class="stat"><div class="label">Rows read</div><div class="value">{{ report.rows_read }}</div></div>
+      <div class="stat"><div class="label">Created</div><div class="value">{{ report.created }}</div></div>
+      <div class="stat"><div class="label">Updated</div><div class="value">{{ report.updated }}</div></div>
+      <div class="stat"><div class="label">Off study</div><div class="value">{{ report.off_study }}</div></div>
+      <div class="stat {{ 'alert' if report.without_mouse_id }}">
+        <div class="label">Without a Mouse ID</div><div class="value">{{ report.without_mouse_id }}</div></div>
+      <div class="stat"><div class="label">Blank rows skipped</div><div class="value">{{ report.skipped_blank }}</div></div>
+    </div>
+
+    <div class="grid c2">
+      <div>
+        <h3>By group</h3>
+        <table>
+          <tbody>
+            {% for code, n in report.by_group.items() | sort %}
+            <tr><td>{{ code }}</td><td class="num">{{ n }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3>By sex</h3>
+        <table>
+          <tbody>
+            {% for sex, n in report.by_sex.items() | sort %}
+            <tr><td>{{ sex }}</td><td class="num">{{ n }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if report.sheets %}
+        <h3 class="mt">Sheets read</h3>
+        <p class="small muted">{{ report.sheets | join(', ') }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if report.warnings %}
+    <h3 class="mt">Warnings <span class="badge warn">{{ report.warnings | length }}</span></h3>
+    <ul class="small">
+      {% for w in report.warnings %}<li>{{ w }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if report.normalisations %}
+    <h3 class="mt">Values tidied on the way in</h3>
+    <p class="small muted">Nothing is corrected silently; every change is listed here.</p>
+    <ul class="small">
+      {% for n in report.normalisations %}<li>{{ n }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if report.groups_created %}
+    <h3 class="mt">New groups created</h3>
+    <p class="small">{{ report.groups_created | join(', ') }} &mdash;
+      set the radiation type and dose under <a href="/admin/groups">Groups</a>.</p>
+    {% endif %}
+  </div>
+  <div class="panel-foot">
+    <div class="btn-row">
+      <a class="btn primary" href="/animals">View the animals</a>
+      <a class="btn" href="/admin/import">Import another</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head"><h2>Import a workbook</h2></div>
+  <div class="panel-body">
+    <div class="note">
+      <strong>What the importer does.</strong> It reads one sheet of males and one of females
+      with the columns of <span class="mono">BNL MICE FINAL.xlsx</span>: crate, shipping
+      compartment, cage card, ear, coat, mouse ID, family, generation, DOB, sex, group and
+      status. Re-running it updates animals already loaded rather than duplicating them,
+      matched on mouse ID and sex. Data entered in the application is never overwritten by
+      a re-import unless the sheet marks the animal off study.
+    </div>
+
+    <form method="post" action="/admin/import" enctype="multipart/form-data">
+      <div class="field">
+        <label for="workbook">Workbook</label>
+        <input type="file" id="workbook" name="workbook" accept=".xlsx,.xlsm">
+        <div class="hint">Up to 50 MB.</div>
+      </div>
+      {% if previous %}
+      <div class="field">
+        <label for="existing_file">Or re-use a previously uploaded file</label>
+        <select id="existing_file" name="existing_file">
+          <option value="">(none)</option>
+          {% for name in previous %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="grid c2">
+        <div class="field">
+          <label for="sheets">Sheets</label>
+          <input type="text" id="sheets" name="sheets" value="MALES ,FEMALES">
+          <div class="hint">Comma separated. Note that the males sheet in the original
+            workbook has a trailing space in its name.</div>
+        </div>
+        <div class="field">
+          <label for="cohort_name">Cohort</label>
+          <input type="text" id="cohort_name" name="cohort_name" value="NSRL / BNL 2026" list="cohort_names">
+          <datalist id="cohort_names">
+            {% for c in cohorts %}<option value="{{ c.name }}">{% endfor %}
+          </datalist>
+        </div>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="dry_run" name="dry_run" value="1" checked>
+        <label for="dry_run">Dry run
+          <span class="hint">Read the file and report what would happen without writing anything.
+            Worth doing first.</span></label>
+      </div>
+      <button class="btn primary" type="submit">Run the import</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

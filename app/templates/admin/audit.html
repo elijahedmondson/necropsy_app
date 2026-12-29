@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import pager_bar %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+
+<div class="breadcrumb"><a href="/admin">Administration</a> &rsaquo; audit log</div>
+
+<div class="page-head">
+  <div><h1>Audit log</h1>
+    <div class="sub">{{ pager.total | fmt_number }} entries</div></div>
+  <a class="btn" href="/admin/audit.csv">Export CSV</a>
+</div>
+
+<div class="panel">
+  <div class="panel-body">
+    <form method="get" action="/admin/audit" class="filters">
+      <div class="field grow">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" value="{{ params.get('q', '') }}"
+               placeholder="User, entity or summary">
+      </div>
+      <div class="field">
+        <label for="action">Action</label>
+        <select id="action" name="action">
+          <option value="">Any</option>
+          {% for a in actions %}
+          <option value="{{ a }}" {{ 'selected' if params.get('action') == a }}>{{ a }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>&nbsp;</label><button class="btn primary" type="submit">Filter</button></div>
+      <div class="field"><label>&nbsp;</label><a class="btn" href="/admin/audit">Clear</a></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-body tight table-scroll">
+    <table>
+      <thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Summary</th></tr></thead>
+      <tbody>
+        {% for e in entries %}
+        <tr>
+          <td class="small nowrap">{{ e.timestamp | fmt_date('%d %b %y %H:%M') }}</td>
+          <td class="small">{{ e.username }}</td>
+          <td><span class="badge plain">{{ e.action }}</span></td>
+          <td class="small">{{ e.entity }}{% if e.entity_id %} <span class="mono muted">{{ e.entity_id }}</span>{% endif %}</td>
+          <td class="small">{{ e.summary }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="table-empty">Nothing logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager_bar(pager, '/admin/audit', params) }}
+</div>
+{% endblock %}
