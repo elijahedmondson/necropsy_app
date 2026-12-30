@@ -3,9 +3,15 @@ title: Mouse Necropsy and Pathology
 message: If you use this software, please cite it as below.
 type: software
 authors:
+  - name: "Horizon Pathology LLC"
+    city: Frederick
+    region: Maryland
+    country: US
+contact:
   - family-names: Edmondson
     given-names: Elijah
     affiliation: Horizon Pathology LLC
+copyright: "Copyright (c) 2026 Horizon Pathology LLC"
 abstract: >-
   A web application for tracking mice through a lifetime radiation
   carcinogenesis study: animal registry, clinical monitoring, structured
